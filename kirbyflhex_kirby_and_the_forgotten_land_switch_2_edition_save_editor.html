@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KirbyFLHeX — Kirby and the Forgotten Land (Switch 2 Edition) Save Editor</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-btn[aria-selected="true"] {
+      background-color: #ffffff;
+      color: #be185d;
+      border-bottom: 2px solid #ec4899;
+      font-weight: 600;
+    }
+    .slot-pill[aria-pressed="true"] {
+      background-color: #be185d;
+      color: #ffffff;
+      border-color: #be185d;
+    }
+    .drop-active {
+      outline: 3px dashed #ec4899;
+      outline-offset: -6px;
+      background-color: #fdf2f8;
+    }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top PKHeX-style Menu / Action Bar -->
+  <header class="bg-slate-900 text-white shadow-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-pink-500 to-fuchsia-600 flex items-center justify-center font-bold text-lg shadow">★</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">KirbyFLHeX</h1>
+          <p class="text-xs text-slate-300">Kirby and the Forgotten Land — Switch 2 Edition Save Editor</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="fileInput" type="file" multiple class="hidden" />
+        <input id="folderInput" type="file" webkitdirectory directory multiple class="hidden" />
+        <button id="btnOpenFolder" type="button" class="px-3.5 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-sm font-medium transition shadow-sm">
+          Open Save Folder
+        </button>
+        <button id="btnOpen" type="button" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium transition">
+          Open Files…
+        </button>
+        <button id="btnSaveAll" type="button" disabled class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-white text-sm font-medium transition shadow-sm">
+          Download All (.zip)
+        </button>
+        <button id="btnSave" type="button" disabled class="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-sm font-medium transition">
+          Download Current
+        </button>
+        <button id="btnExportJson" type="button" disabled class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-100 text-sm font-medium transition">
+          Export JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900 border border-slate-700"></div>
+
+  <!-- Dropzone & Multi-File Slot Switcher Strip -->
+  <div id="dropZone" class="bg-white border-b border-slate-200 transition">
+    <div class="max-w-7xl mx-auto px-4 py-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-sm">
+          <span id="statusDot" class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="statusText" class="text-slate-600">Drop your entire save folder or select <strong>file0, file1, file2, and system</strong> all at once.</span>
+        </div>
+        <div id="metaBadges" class="hidden flex flex-wrap items-center gap-2 text-xs">
+          <span id="badgeFormat" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium"></span>
+          <span id="badgeDlc" class="px-2.5 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 font-medium"></span>
+          <span id="badgeSize" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium"></span>
+        </div>
+      </div>
+
+      <!-- Loaded Files / Slot Switcher Bar -->
+      <div id="slotBar" class="hidden flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+        <span class="text-xs font-semibold uppercase tracking-wide text-slate-400 mr-1">Loaded Files:</span>
+        <div id="slotPills" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Bar (for Save Slots) -->
+  <nav id="slotTabNav" class="bg-slate-50 border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="main" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Main &amp; Currencies</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="abilities" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Copy Abilities &amp; Upgrades</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="stages" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Stages, Levels &amp; Waddle Dees</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="town" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Town, Colosseum &amp; Mouthful</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="figures" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Figures (Base &amp; Vol. EX)</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="raw" class="tab-btn px-4 py-2.5 text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap transition">Raw Save Inspector</button>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+
+    <!-- Empty-state guidance banner (shown before any files loaded) -->
+    <div id="emptyBanner" class="mb-5 bg-gradient-to-r from-pink-50 to-indigo-50 border border-pink-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Load your whole Kirby save folder at once</h2>
+        <p class="text-sm text-slate-600 mt-1">Select your save folder (or drag &amp; drop <strong>file0</strong>, <strong>file1</strong>, <strong>file2</strong>, and <strong>system</strong> together). Switch slots freely, edit everything, and download all files back in one ZIP—100% locally in your browser.</p>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <button id="btnOpenFolderHero" type="button" class="px-4 py-2.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm transition">
+          Open Save Folder…
+        </button>
+        <button id="btnOpenHero" type="button" class="px-4 py-2.5 rounded-lg bg-white border border-pink-300 hover:bg-pink-50 text-pink-700 text-sm font-semibold transition">
+          Select Multiple Files…
+        </button>
+      </div>
+    </div>
+
+    <!-- SYSTEM FILE PANEL (shown when 'system' pill is active) -->
+    <section id="panel-system" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 max-w-2xl">
+        <h2 class="text-base font-semibold text-slate-900 mb-1">System File Settings (<code class="text-pink-600">system</code>)</h2>
+        <p class="text-xs text-slate-500 mb-4">Global settings stored in <code>"Balloon15"::BackupSystem</code> (8,192 bytes).</p>
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="sysLastSlot" class="text-sm font-medium text-slate-700">Last Selected Save Slot</label>
+            <select id="sysLastSlot" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="0">Slot 1 (file0)</option>
+              <option value="1">Slot 2 (file1)</option>
+              <option value="2">Slot 3 (file2)</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="sysBootCount" class="text-sm font-medium text-slate-700">Boot Count (Sample.BootCount)</label>
+            <input id="sysBootCount" type="number" min="0" max="999999" value="0" class="w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+            <input id="sysTitleMenu" type="checkbox" class="w-4 h-4 rounded text-pink-600" />
+            <span>Title Menu Unlocked (<code>IsUnlockedTitleMenu</code>)</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+            <input id="sysDlcBooted" type="checkbox" class="w-4 h-4 rounded text-pink-600" />
+            <span>Booted After Switch 2 DLC Upgrade (<code>IsBootedAfterDlcUpgrade</code>)</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- EMPTY SLOT PANEL (shown when an empty zero-filled slot like file1/file2 is clicked) -->
+    <section id="panel-empty-slot" class="hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 max-w-2xl">
+        <h2 id="emptySlotTitle" class="text-base font-semibold text-slate-900">Empty Save Slot</h2>
+        <p class="text-sm text-slate-600 mt-1">This slot is completely blank (1,048,576 zero bytes). It will be preserved untouched when you click <strong>Download All (.zip)</strong>, or you can copy data from another active slot into this slot below.</p>
+        <div id="cloneSlotRow" class="mt-4 flex flex-wrap items-center gap-2"></div>
+      </div>
+    </section>
+
+    <!-- SAVE SLOT TABS WRAPPER -->
+    <div id="slotWorkspace">
+
+      <!-- TAB 1: Main & Currencies -->
+      <section id="panel-main" class="tab-panel grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Currencies Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Currencies</h2>
+            <button id="btnMaxCurrencies" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-50 text-pink-700 hover:bg-pink-100 disabled:opacity-40 transition">
+              Max All Currencies
+            </button>
+          </div>
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label for="inpStarCoins" class="block text-sm font-medium text-slate-700">Star Coins</label>
+                <span class="text-xs text-slate-400">PointStarCount (0 – 99,999)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="inpStarCoins" type="number" min="0" max="99999" value="0" disabled class="editor-ctrl w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-400 focus:outline-none disabled:bg-slate-50" />
+                <button type="button" data-max-target="inpStarCoins" data-max-val="99999" disabled class="editor-ctrl max-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50 disabled:opacity-40">Max</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label for="inpRareStones" class="block text-sm font-medium text-slate-700">Rare Stones</label>
+                <span class="text-xs text-slate-400">RarePieceCount (0 – 999)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="inpRareStones" type="number" min="0" max="999" value="0" disabled class="editor-ctrl w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-400 focus:outline-none disabled:bg-slate-50" />
+                <button type="button" data-max-target="inpRareStones" data-max-val="999" disabled class="editor-ctrl max-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50 disabled:opacity-40">Max</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label for="inpStarryCoins" class="block text-sm font-medium text-slate-700">Starry Coins <span class="text-xs font-semibold text-fuchsia-600">(Switch 2 DLC)</span></label>
+                <span class="text-xs text-slate-400">PointMeteorCount (0 – 99,999)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="inpStarryCoins" type="number" min="0" max="99999" value="0" disabled class="editor-ctrl w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-400 focus:outline-none disabled:bg-slate-50" />
+                <button type="button" data-max-target="inpStarryCoins" data-max-val="99999" disabled class="editor-ctrl max-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50 disabled:opacity-40">Max</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player Settings & Buffs Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h2 class="text-base font-semibold text-slate-900 mb-4">Player Settings, Buffs &amp; Flags</h2>
+          <div class="space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="selDifficulty" class="text-sm font-medium text-slate-700">Difficulty Mode</label>
+              <select id="selDifficulty" disabled class="editor-ctrl px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-50">
+                <option value="Casual">Spring-Breeze Mode (Casual)</option>
+                <option value="Wild">Wild Mode (Wild)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkLifeUp1p" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>Life Up Active (1P)</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkLifeUp2p" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>Life Up Active (2P)</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkPowerUpShop" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>Weapons Shop Power-Up Unlocked</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkRareHud" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>Rare Stone HUD Unlocked</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkStarryHud" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>Starry Coin HUD Unlocked</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input id="chkHalRoom1" type="checkbox" disabled class="editor-ctrl w-4 h-4 rounded text-pink-600 focus:ring-pink-500" />
+                <span>HAL Room 1 Found</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+              <div>
+                <label for="inpAtkTimer" class="block text-xs font-medium text-slate-600 mb-1">Attack Boost Timer (StrengthUpRestTime)</label>
+                <input id="inpAtkTimer" type="number" min="0" max="999999" value="0" disabled class="editor-ctrl w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50" />
+              </div>
+              <div>
+                <label for="inpSpdTimer" class="block text-xs font-medium text-slate-600 mb-1">Speed Boost Timer (SpeedUpRestTime)</label>
+                <input id="inpSpdTimer" type="number" min="0" max="999999" value="0" disabled class="editor-ctrl w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary Stats Card -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h2 class="text-base font-semibold text-slate-900 mb-3">Current Save Slot Overview</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div class="p-3 rounded-lg bg-amber-50 border border-amber-100">
+              <div class="text-xs text-amber-700">Waddle Dees (Est.)</div>
+              <div id="statWaddleDees" class="text-lg font-bold text-amber-900 mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500">Blueprints</div>
+              <div id="statBlueprints" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500">Evolved Forms</div>
+              <div id="statEvolved" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500">Base Figures</div>
+              <div id="statBaseFigs" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500">Vol. EX Figures</div>
+              <div id="statDlcFigs" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Copy Abilities & Upgrades -->
+      <section id="panel-abilities" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnUnlockBlueprints" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 transition">Unlock All Blueprints</button>
+            <button id="btnUnlockAllAbilities" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-600 text-white hover:bg-pink-500 disabled:opacity-40 transition">Unlock &amp; Evolve All (36/36)</button>
+            <button id="btnPowerUp2" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 disabled:opacity-40 transition">Set All Power-Ups +2</button>
+            <button id="btnPowerUp5" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-40 transition">Set All Power-Ups +5</button>
+            <button id="btnPowerUp0" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition">Reset Power-Ups</button>
+          </div>
+          <input id="abilitySearch" type="text" placeholder="Filter abilities..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg w-full sm:w-56 focus:ring-2 focus:ring-pink-400 focus:outline-none" />
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="px-4 py-3">Copy Ability / Evolution</th>
+                <th class="px-3 py-3 text-center">Blueprint</th>
+                <th class="px-3 py-3 text-center">Evolved</th>
+                <th class="px-3 py-3 text-center">In Shop</th>
+                <th class="px-3 py-3 text-center">In List</th>
+                <th class="px-3 py-3 text-center">Power-Up (+)</th>
+                <th class="px-4 py-3">Equipped Form</th>
+              </tr>
+            </thead>
+            <tbody id="abilitiesTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: Stages, Levels & Waddle Dees -->
+      <section id="panel-stages" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnStageSubStory" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white">Story &amp; Waddle Dees</button>
+            <button id="btnStageSubDlc" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">Switch 2 Starry Stages</button>
+            <button id="btnStageSubCstage" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">Treasure Roads (57)</button>
+            <button id="btnStageSubEstory" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">Isolated Isles (7)</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnStageUnlockAll" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40">Unlock All in View</button>
+            <button id="btnStageClearAll" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-40">Clear All in View</button>
+            <button id="btnStageMaxRescues" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-600 text-white hover:bg-pink-500 disabled:opacity-40">Max Waddle Dees / Missions</button>
+          </div>
+        </div>
+
+        <!-- World Unlock strip (shown for Story and DLC views) -->
+        <div id="worldUnlockCard" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 id="worldUnlockTitle" class="text-sm font-semibold text-slate-900">Worlds Unlocked</h3>
+            <span class="text-xs text-slate-500">Note: Total Waddle Dees are calculated by the game from each stage's Clear + Hidden Cages + Missions.</span>
+          </div>
+          <div id="worldUnlockGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <!-- Stages table -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead id="stagesThead" class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500"></thead>
+            <tbody id="stagesTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: Town, Colosseum & Mouthful Modes -->
+      <section id="panel-town" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Colosseum Cups</h2>
+            <button id="btnUnlockArena" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-50 text-pink-700 hover:bg-pink-100 disabled:opacity-40">Unlock All Cups</button>
+          </div>
+          <div id="arenaContainer" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Mouthful Modes Discovered</h2>
+            <button id="btnUnlockMouthful" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40">Discover All</button>
+          </div>
+          <div id="mouthfulContainer" class="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Waddle Dee Town Facilities</h2>
+            <button id="btnUnlockTown" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-600 text-white hover:bg-pink-500 disabled:opacity-40">Unlock All Facilities</button>
+          </div>
+          <div id="townContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Figures -->
+      <section id="panel-figures" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnFigTabBase" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white">Base Game (256)</button>
+            <button id="btnFigTabDlc" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">Switch 2 Vol. EX (86)</button>
+            <span class="mx-1 text-slate-300">|</span>
+            <button id="btnUnlockAllFigs" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-pink-600 text-white hover:bg-pink-500 disabled:opacity-40">Unlock All in Current Set (x1)</button>
+            <button id="btnMaxAllFigs" type="button" disabled class="editor-ctrl px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-40">Max All in Current Set (x99)</button>
+          </div>
+          <input id="figureSearch" type="text" placeholder="Search figure ID..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg w-full sm:w-56 focus:ring-2 focus:ring-pink-400 focus:outline-none" />
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+          <div id="figuresGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Raw Save Inspector -->
+      <section id="panel-raw" class="tab-panel hidden">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Raw MessagePack Tree Preview</h2>
+              <p class="text-xs text-slate-500">Top-level sections of the loaded Balloon15 save file. Use Export JSON for the complete tree.</p>
+            </div>
+            <select id="rawSectionSelect" disabled class="editor-ctrl px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-50"></select>
+          </div>
+          <pre id="rawPreview" class="bg-slate-950 text-emerald-300 text-xs p-4 rounded-lg overflow-auto max-h-[500px] leading-relaxed">Open a save folder or save files to inspect their raw MessagePack structure.</pre>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. Lossless HAL MessagePack Codec (Byte-for-Byte Identical Round-Trip)
+    // =========================================================================
+    class TaggedInt {
+      constructor(value, tag) { this.value = value; this.tag = tag; }
+    }
+    class TaggedFloat {
+      constructor(value, tag = 0xCA) { this.value = value; this.tag = tag; }
+    }
+    class TaggedMap {
+      constructor(entries = []) { this.entries = entries; }
+      get(key) {
+        const kVal = key instanceof TaggedInt ? key.value : key;
+        for (const [k, v] of this.entries) {
+          const cur = k instanceof TaggedInt ? k.value : k;
+          if (cur === kVal) return v;
+        }
+        return undefined;
+      }
+      has(key) { return this.get(key) !== undefined; }
+      set(key, value) {
+        const kVal = key instanceof TaggedInt ? key.value : key;
+        for (let i = 0; i < this.entries.length; i++) {
+          const cur = this.entries[i][0] instanceof TaggedInt ? this.entries[i][0].value : this.entries[i][0];
+          if (cur === kVal) { this.entries[i][1] = value; return; }
+        }
+        this.entries.push([key, value]);
+      }
+    }
+
+    const textDecoder = new TextDecoder('utf-8');
+    const textEncoder = new TextEncoder();
+
+    const HalMsgPack = {
+      decode(u8) {
+        const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        let pos = 0;
+        function read() {
+          if (pos >= u8.length) throw new Error('Unexpected end of MessagePack stream');
+          const b = u8[pos++];
+          if (b <= 0x7F) return new TaggedInt(b, 'fixpos');
+          if (b >= 0xE0) return new TaggedInt(b - 256, 'fixneg');
+          if (b >= 0x80 && b <= 0x8F) return readMap(b & 0x0F);
+          if (b >= 0x90 && b <= 0x9F) return readArray(b & 0x0F);
+          if (b >= 0xA0 && b <= 0xBF) return readStr(b & 0x1F);
+          if (b === 0xC0) return null;
+          if (b === 0xC2) return false;
+          if (b === 0xC3) return true;
+          if (b === 0xC4) return readBin(u8[pos++]);
+          if (b === 0xC5) { const n = view.getUint16(pos, false); pos += 2; return readBin(n); }
+          if (b === 0xC6) { const n = view.getUint32(pos, false); pos += 4; return readBin(n); }
+          if (b === 0xCA) { const v = view.getFloat32(pos, false); pos += 4; return new TaggedFloat(v, 0xCA); }
+          if (b === 0xCB) { const v = view.getFloat64(pos, false); pos += 8; return new TaggedFloat(v, 0xCB); }
+          if (b === 0xCC) return new TaggedInt(u8[pos++], 0xCC);
+          if (b === 0xCD) { const v = view.getUint16(pos, false); pos += 2; return new TaggedInt(v, 0xCD); }
+          if (b === 0xCE) { const v = view.getUint32(pos, false); pos += 4; return new TaggedInt(v, 0xCE); }
+          if (b === 0xCF) { const v = view.getBigUint64(pos, false); pos += 8; return new TaggedInt(v, 0xCF); }
+          if (b === 0xD0) { const v = view.getInt8(pos); pos += 1; return new TaggedInt(v, 0xD0); }
+          if (b === 0xD1) { const v = view.getInt16(pos, false); pos += 2; return new TaggedInt(v, 0xD1); }
+          if (b === 0xD2) { const v = view.getInt32(pos, false); pos += 4; return new TaggedInt(v, 0xD2); }
+          if (b === 0xD3) { const v = view.getBigInt64(pos, false); pos += 8; return new TaggedInt(v, 0xD3); }
+          if (b === 0xD9) return readStr(u8[pos++]);
+          if (b === 0xDA) { const n = view.getUint16(pos, false); pos += 2; return readStr(n); }
+          if (b === 0xDB) { const n = view.getUint32(pos, false); pos += 4; return readStr(n); }
+          if (b === 0xDC) { const n = view.getUint16(pos, false); pos += 2; return readArray(n); }
+          if (b === 0xDD) { const n = view.getUint32(pos, false); pos += 4; return readArray(n); }
+          if (b === 0xDE) { const n = view.getUint16(pos, false); pos += 2; return readMap(n); }
+          if (b === 0xDF) { const n = view.getUint32(pos, false); pos += 4; return readMap(n); }
+          throw new Error(`Unsupported MessagePack tag 0x${b.toString(16)} at offset ${pos - 1}`);
+        }
+        function readStr(n) { const s = textDecoder.decode(u8.subarray(pos, pos + n)); pos += n; return s; }
+        function readBin(n) { const b = u8.slice(pos, pos + n); pos += n; return b; }
+        function readArray(n) { const arr = new Array(n); for (let i = 0; i < n; i++) arr[i] = read(); return arr; }
+        function readMap(n) { const e = new Array(n); for (let i = 0; i < n; i++) e[i] = [read(), read()]; return new TaggedMap(e); }
+        return { obj: read(), endPos: pos };
+      },
+
+      encode(obj) {
+        const chunks = [];
+        let totalLen = 0;
+        const pushByte = (b) => { chunks.push(Uint8Array.of(b)); totalLen += 1; };
+        const pushBytes = (arr) => { chunks.push(arr); totalLen += arr.length; };
+        const tmp = new ArrayBuffer(9);
+        const tmpView = new DataView(tmp);
+
+        function write(v) {
+          if (v === null || v === undefined) { pushByte(0xC0); }
+          else if (typeof v === 'boolean') { pushByte(v ? 0xC3 : 0xC2); }
+          else if (v instanceof TaggedInt) {
+            const t = v.tag;
+            if (t === 'fixpos') {
+              if (v.value >= 0 && v.value <= 0x7F) pushByte(v.value);
+              else { tmpView.setUint8(0, 0xD2); tmpView.setInt32(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            } else if (t === 'fixneg') {
+              if (v.value >= -32 && v.value < 0) pushByte(v.value & 0xFF);
+              else { tmpView.setUint8(0, 0xD2); tmpView.setInt32(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            } else if (t === 0xCC) { pushBytes(Uint8Array.of(0xCC, Number(v.value) & 0xFF)); }
+            else if (t === 0xCD) { tmpView.setUint8(0, 0xCD); tmpView.setUint16(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else if (t === 0xCE) { tmpView.setUint8(0, 0xCE); tmpView.setUint32(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            else if (t === 0xCF) { tmpView.setUint8(0, 0xCF); tmpView.setBigUint64(1, BigInt(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 9))); }
+            else if (t === 0xD0) { tmpView.setUint8(0, 0xD0); tmpView.setInt8(1, Number(v.value)); pushBytes(new Uint8Array(tmp.slice(0, 2))); }
+            else if (t === 0xD1) { tmpView.setUint8(0, 0xD1); tmpView.setInt16(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else if (t === 0xD2) { tmpView.setUint8(0, 0xD2); tmpView.setInt32(1, Number(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            else if (t === 0xD3) { tmpView.setUint8(0, 0xD3); tmpView.setBigInt64(1, BigInt(v.value), false); pushBytes(new Uint8Array(tmp.slice(0, 9))); }
+          } else if (v instanceof TaggedFloat) {
+            if (v.tag === 0xCA) { tmpView.setUint8(0, 0xCA); tmpView.setFloat32(1, v.value, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            else { tmpView.setUint8(0, 0xCB); tmpView.setFloat64(1, v.value, false); pushBytes(new Uint8Array(tmp.slice(0, 9))); }
+          } else if (typeof v === 'number') {
+            if (Number.isInteger(v)) {
+              if (v >= 0 && v <= 0x7F) pushByte(v);
+              else if (v >= -32 && v < 0) pushByte(v & 0xFF);
+              else { tmpView.setUint8(0, 0xD2); tmpView.setInt32(1, v, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            } else { tmpView.setUint8(0, 0xCA); tmpView.setFloat32(1, v, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+          } else if (v instanceof Uint8Array) {
+            const n = v.length;
+            if (n <= 0xFF) pushBytes(Uint8Array.of(0xC4, n));
+            else if (n <= 0xFFFF) { tmpView.setUint8(0, 0xC5); tmpView.setUint16(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else { tmpView.setUint8(0, 0xC6); tmpView.setUint32(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            pushBytes(v);
+          } else if (typeof v === 'string') {
+            const b = textEncoder.encode(v);
+            const n = b.length;
+            if (n <= 30) pushByte(0xA0 | n);
+            else if (n <= 0xFF) pushBytes(Uint8Array.of(0xD9, n));
+            else if (n <= 0xFFFF) { tmpView.setUint8(0, 0xDA); tmpView.setUint16(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else { tmpView.setUint8(0, 0xDB); tmpView.setUint32(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            pushBytes(b);
+          } else if (Array.isArray(v)) {
+            const n = v.length;
+            if (n <= 15) pushByte(0x90 | n);
+            else if (n <= 0xFFFF) { tmpView.setUint8(0, 0xDC); tmpView.setUint16(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else { tmpView.setUint8(0, 0xDD); tmpView.setUint32(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            for (const item of v) write(item);
+          } else if (v instanceof TaggedMap) {
+            const n = v.entries.length;
+            if (n <= 15) pushByte(0x80 | n);
+            else if (n <= 0xFFFF) { tmpView.setUint8(0, 0xDE); tmpView.setUint16(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 3))); }
+            else { tmpView.setUint8(0, 0xDF); tmpView.setUint32(1, n, false); pushBytes(new Uint8Array(tmp.slice(0, 5))); }
+            for (const [k, val] of v.entries) { write(k); write(val); }
+          } else {
+            throw new Error(`Unsupported value type: ${typeof v}`);
+          }
+        }
+        write(obj);
+        const out = new Uint8Array(totalLen);
+        let offset = 0;
+        for (const c of chunks) { out.set(c, offset); offset += c.length; }
+        return out;
+      }
+    };
+
+    // =========================================================================
+    // 2. Zero-Dependency Pure-JS ZIP Builder (Store / Uncompressed, Valid CRC32)
+    // =========================================================================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(u8) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildZip(files) {
+      // files: Array<{ name: string, data: Uint8Array }>
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const f of files) {
+        const nameBytes = textEncoder.encode(f.name);
+        const data = f.data;
+        const crc = crc32(data);
+        const size = data.length;
+
+        const lh = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(lh);
+        lv.setUint32(0, 0x04034B50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0, true);
+        lv.setUint16(8, 0, true); // store
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        new Uint8Array(lh, 30).set(nameBytes);
+
+        localParts.push(new Uint8Array(lh), data);
+
+        const ch = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(ch);
+        cv.setUint32(0, 0x02014B50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(ch, 46).set(nameBytes);
+
+        centralParts.push(new Uint8Array(ch));
+        offset += lh.byteLength + size;
+      }
+
+      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054B50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      const total = offset + centralSize + 22;
+      const out = new Uint8Array(total);
+      let pos = 0;
+      for (const p of localParts) { out.set(p, pos); pos += p.length; }
+      for (const p of centralParts) { out.set(p, pos); pos += p.length; }
+      out.set(new Uint8Array(eocd), pos);
+      return out;
+    }
+
+    // =========================================================================
+    // 3. Game Metadata
+    // =========================================================================
+    const PLAYABLE_ABILITIES = {
+      Bomb: ['Bomb', 'ChainBomb', 'SearchBomb'],
+      Crash: ['Crash', 'TimeCrash'],
+      Cutter: ['Cutter', 'ChakramCutter', 'MetalCutter'],
+      Drill: ['Drill', 'PencilDrill', 'TwinDrill'],
+      Fire: ['Fire', 'VolcanoFire', 'DragonFire'],
+      Hammer: ['Hammer', 'ToyHammer', 'RockHammer', 'DededeHammer'],
+      Ice: ['Ice', 'FrostyIce', 'BlizzardIce'],
+      Needle: ['Needle', 'JunkNeedle', 'CrystalNeedle'],
+      Ranger: ['Ranger', 'EliteRanger', 'SpaceRanger'],
+      Sleep: ['Sleep', 'DeepSleep'],
+      Sword: ['Sword', 'GigantSword', 'MetaSword', 'MorphoSword'],
+      Tornado: ['Tornado', 'SwanTornado', 'StormTornado'],
+    };
+
+    const ABILITY_NAMES = {
+      Bomb: 'Bomb', ChainBomb: 'Chain Bomb', SearchBomb: 'Homing Bomb',
+      Crash: 'Crash', TimeCrash: 'Time Crash',
+      Cutter: 'Cutter', ChakramCutter: 'Chakram Cutter', MetalCutter: 'Buzz-Saw Cutter',
+      Drill: 'Drill', PencilDrill: 'Pencil Drill', TwinDrill: 'Twin Drill',
+      Fire: 'Fire', VolcanoFire: 'Volcano Fire', DragonFire: 'Dragon Fire',
+      Hammer: 'Hammer', ToyHammer: 'Toy Hammer', RockHammer: 'Wild Hammer', DededeHammer: 'Masked Hammer',
+      Ice: 'Ice', FrostyIce: 'Frosty Ice', BlizzardIce: 'Blizzard Ice',
+      Needle: 'Needle', JunkNeedle: 'Clutter Needle', CrystalNeedle: 'Crystal Needle',
+      Ranger: 'Ranger', EliteRanger: 'Noble Ranger', SpaceRanger: 'Space Ranger',
+      Sleep: 'Sleep', DeepSleep: 'Deep Sleep',
+      Sword: 'Sword', GigantSword: 'Gigant Sword', MetaSword: 'Meta Knight Sword', MorphoSword: 'Morpho Knight Sword',
+      Tornado: 'Tornado', SwanTornado: 'Fleur Tornado', StormTornado: 'Storm Tornado',
+    };
+
+    const NO_POWERUP = new Set(['Sleep', 'DeepSleep']);
+
+    const TOWN_FACILITIES = [
+      ['KirbyHouse', "Kirby's House"],
+      ['AbilityRoom', "Waddle Dee's Weapons Shop"],
+      ['FoodStore', 'Waddle Dee Café'],
+      ['Pharmacy', 'Waddle Dee Item Shop'],
+      ['Arena', 'Colosseum'],
+      ['TheaterRoom', 'Waddle Dee Cinema'],
+      ['DeliveryService', 'Waddle Dee-liveries'],
+      ['StreetLive', 'Waddle Live! Corner Stage'],
+      ['LookoutTower', 'Lookout Tower'],
+      ['FishingPond', 'Fishing Pond'],
+      ['CapsuleToyMachine1', 'Gotcha Machine Vol. 1'],
+      ['CapsuleToyMachine2', 'Gotcha Machine Vol. 2'],
+      ['CapsuleToyMachine3', 'Gotcha Machine Vol. 3'],
+      ['CapsuleToyMachine4', 'Gotcha Machine Vol. 4'],
+      ['RollingBall', 'Tilt-and-Roll Kirby'],
+      ['KnowledgeWaddleDee', 'Wise Waddle Dee'],
+    ];
+
+    const ARENA_CUPS = [
+      ['CartelOfMetaKnight', 'Meta Knight Cup', false],
+      ['BossBattle', 'The Ultimate Cup', false],
+      ['BossBattleExtra', 'The Ultimate Cup Z', false],
+      ['UltimateCupZEX', 'The Ultimate Cup Z EX (Switch 2 DLC)', true],
+    ];
+
+    // =========================================================================
+    // 4. Multi-File Workspace State
+    // =========================================================================
+    const WORLD_NAMES = {
+      Level0: 'Point of Arrival',
+      Level1: 'Natural Plains',
+      Level2: 'Everbay Coast',
+      Level3: 'Wondaria Remains',
+      Level4: 'Winter Horns',
+      Level5: 'Originull Wasteland',
+      Level6: 'Redgar Forbidden Lands',
+      Level7: 'Lab Discovera',
+      DlcLevel0: 'Meteor Shower Arrival',
+      DlcLevel1: 'Natural Plains (Starry)',
+      DlcLevel2: 'Everbay Coast (Starry)',
+      DlcLevel3: 'Wondaria Remains (Starry)',
+      DlcLevel4: 'Winter Horns (Starry)',
+      DlcLevel5: 'Originull Wasteland (Starry)',
+      DlcLevel6: 'Redgar Forbidden Lands (Starry)',
+      DlcLevel8: 'Fallen-Star Volcano',
+    };
+
+    const BOSS_OR_NO_CAGE_STAGES = new Set([
+      'Level0Stage1', 'Level1Stage5', 'Level2Stage5', 'Level3Stage5',
+      'Level4Stage5', 'Level5Stage5', 'Level6Stage6', 'Level7Stage1',
+    ]);
+
+    const workspace = {
+      // Map<fileName, { name, kind: 'slot'|'empty'|'system', size, endPos, dataId, doc, rootMap, rawBytes, dirty }>
+      files: new Map(),
+      activeKey: null,
+      figTab: 'base',
+      stageTab: 'story',
+    };
+
+    function activeEntry() {
+      return workspace.activeKey ? workspace.files.get(workspace.activeKey) : null;
+    }
+
+    function markDirty() {
+      const e = activeEntry();
+      if (e && !e.dirty) {
+        e.dirty = true;
+        renderSlotBar();
+      }
+    }
+
+    function childMap(node) {
+      const m = new Map();
+      const children = node.get(7);
+      if (Array.isArray(children)) {
+        for (const c of children) {
+          if (c instanceof TaggedMap && c.has(1)) m.set(c.get(1), c);
+        }
+      }
+      return m;
+    }
+
+    function getScalar(node, fieldName) {
+      const f = childMap(node).get(fieldName);
+      if (!f) return undefined;
+      const v = f.get(4);
+      return v instanceof TaggedInt || v instanceof TaggedFloat ? v.value : v;
+    }
+
+    function setScalar(node, fieldName, newVal) {
+      const f = childMap(node).get(fieldName);
+      if (!f) return false;
+      const old = f.get(4);
+      if (old instanceof TaggedInt && typeof newVal !== 'boolean') {
+        f.set(4, new TaggedInt(Math.trunc(Number(newVal)), old.tag));
+      } else if (old instanceof TaggedFloat) {
+        f.set(4, new TaggedFloat(Number(newVal), old.tag));
+      } else if (typeof old === 'boolean') {
+        f.set(4, Boolean(newVal));
+      } else {
+        f.set(4, newVal);
+      }
+      markDirty();
+      return true;
+    }
+
+    function toPlainJson(v) {
+      if (v instanceof TaggedInt || v instanceof TaggedFloat) return typeof v.value === 'bigint' ? v.value.toString() : v.value;
+      if (v instanceof Uint8Array) return Array.from(v);
+      if (Array.isArray(v)) return v.map(toPlainJson);
+      if (v instanceof TaggedMap) {
+        const obj = {};
+        for (const [k, val] of v.entries) {
+          const ks = k instanceof TaggedInt ? String(k.value) : String(k);
+          obj[ks] = toPlainJson(val);
+        }
+        return obj;
+      }
+      return v;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-4 right-4 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white border ${
+        isError ? 'bg-rose-700 border-rose-500' : 'bg-slate-900 border-slate-700'
+      }`;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 3800);
+    }
+
+    // =========================================================================
+    // 5. Multi-File & Folder Loading
+    // =========================================================================
+    async function loadFileList(fileList) {
+      const files = Array.from(fileList).filter((f) => f && f.size > 0 && !f.name.endsWith('.bak'));
+      if (files.length === 0) {
+        showToast('No save files found in selection.', true);
+        return;
+      }
+
+      let loadedCount = 0;
+      let skipped = 0;
+
+      for (const file of files) {
+        try {
+          const buf = await file.arrayBuffer();
+          const u8 = new Uint8Array(buf);
+          const name = file.name;
+
+          // Check if all-zero empty slot (e.g. file1 / file2)
+          if (u8.length >= 64 && u8.slice(0, 64).every((b) => b === 0)) {
+            workspace.files.set(name, {
+              name,
+              kind: 'empty',
+              size: u8.length,
+              endPos: 0,
+              dataId: 'Empty Slot',
+              doc: null,
+              rootMap: null,
+              rawBytes: u8,
+              dirty: false,
+            });
+            loadedCount++;
+            continue;
+          }
+
+          const { obj, endPos } = HalMsgPack.decode(u8);
+          const header = obj instanceof TaggedMap ? obj.get('header') : null;
+          const dataId = header instanceof TaggedMap ? String(header.get('dataId') || '') : '';
+          if (!dataId.includes('Balloon15')) {
+            skipped++;
+            continue;
+          }
+
+          const kind = dataId.includes('BackupSystem') ? 'system' : 'slot';
+          workspace.files.set(name, {
+            name,
+            kind,
+            size: u8.length,
+            endPos,
+            dataId,
+            doc: obj,
+            rootMap: childMap(obj.get('root')),
+            rawBytes: u8,
+            dirty: false,
+          });
+          loadedCount++;
+        } catch (_) {
+          skipped++;
+        }
+      }
+
+      if (loadedCount === 0) {
+        showToast('No valid Kirby and the Forgotten Land save files were found.', true);
+        return;
+      }
+
+      // Sort order: file0, file1, file2, then others, then system
+      const sortedKeys = Array.from(workspace.files.keys()).sort((a, b) => {
+        const rank = (k) => (k === 'file0' ? 0 : k === 'file1' ? 1 : k === 'file2' ? 2 : k === 'system' ? 99 : 50);
+        return rank(a) - rank(b) || a.localeCompare(b);
+      });
+      const reordered = new Map();
+      for (const k of sortedKeys) reordered.set(k, workspace.files.get(k));
+      workspace.files = reordered;
+
+      // Auto-select first active non-empty save slot, else system, else first file
+      const preferred =
+        sortedKeys.find((k) => workspace.files.get(k).kind === 'slot') ||
+        sortedKeys.find((k) => workspace.files.get(k).kind === 'system') ||
+        sortedKeys[0];
+
+      document.getElementById('emptyBanner').classList.add('hidden');
+      document.getElementById('slotBar').classList.remove('hidden');
+      document.getElementById('btnSaveAll').disabled = false;
+
+      selectFile(preferred);
+      showToast(
+        `Loaded ${loadedCount} file${loadedCount === 1 ? '' : 's'}${skipped ? ` (${skipped} non-save skipped)` : ''}. Switch slots in the bar above!`
+      );
+    }
+
+    function selectFile(key) {
+      if (!workspace.files.has(key)) return;
+      workspace.activeKey = key;
+      const entry = activeEntry();
+
+      renderSlotBar();
+
+      document.getElementById('statusDot').className =
+        entry.kind === 'empty'
+          ? 'inline-block w-2.5 h-2.5 rounded-full bg-slate-400'
+          : 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-500';
+
+      document.getElementById('metaBadges').classList.remove('hidden');
+      document.getElementById('badgeFormat').textContent = entry.dataId;
+      document.getElementById('badgeSize').textContent = `${entry.endPos.toLocaleString()} / ${entry.size.toLocaleString()} B`;
+
+      const isSlot = entry.kind === 'slot';
+      const isSys = entry.kind === 'system';
+      const isEmpty = entry.kind === 'empty';
+
+      document.getElementById('btnSave').disabled = false;
+      document.getElementById('btnExportJson').disabled = isEmpty;
+
+      document.getElementById('slotTabNav').classList.toggle('hidden', !isSlot);
+      document.getElementById('slotWorkspace').classList.toggle('hidden', !isSlot);
+      document.getElementById('panel-system').classList.toggle('hidden', !isSys);
+      document.getElementById('panel-empty-slot').classList.toggle('hidden', !isEmpty);
+
+      if (isSlot) {
+        const isDlc = Boolean(entry.rootMap.get('IsDlcSaveFile')?.get(4));
+        document.getElementById('badgeDlc').textContent = isDlc ? 'Switch 2 DLC Save' : 'Switch 1 Base Save';
+        document.getElementById('badgeDlc').classList.remove('hidden');
+        document.getElementById('statusText').innerHTML =
+          `Editing <strong>${escapeHtml(entry.name)}</strong> — switch slots above anytime, then click <strong>Download All (.zip)</strong>.`;
+        document.querySelectorAll('.editor-ctrl').forEach((el) => { el.disabled = false; });
+        renderSlotAll();
+      } else if (isSys) {
+        document.getElementById('badgeDlc').textContent = 'System Config';
+        document.getElementById('badgeDlc').classList.remove('hidden');
+        document.getElementById('statusText').innerHTML =
+          `Editing <strong>${escapeHtml(entry.name)}</strong> (global game settings).`;
+        renderSystemPanel();
+      } else {
+        document.getElementById('badgeDlc').classList.add('hidden');
+        document.getElementById('statusText').innerHTML =
+          `Viewing empty slot <strong>${escapeHtml(entry.name)}</strong>.`;
+        renderEmptySlotPanel();
+      }
+    }
+
+    function renderSlotBar() {
+      const container = document.getElementById('slotPills');
+      container.innerHTML = '';
+      for (const [key, entry] of workspace.files.entries()) {
+        const active = key === workspace.activeKey;
+        const labelMap = { file0: 'Slot 1 (file0)', file1: 'Slot 2 (file1)', file2: 'Slot 3 (file2)', system: 'System (system)' };
+        const label = labelMap[key] || key;
+        const badge = entry.kind === 'empty' ? 'Empty' : entry.kind === 'system' ? 'Config' : 'Active';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot-pill px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-pink-50 transition flex items-center gap-1.5';
+        btn.setAttribute('aria-pressed', String(active));
+        btn.innerHTML = `<span>${escapeHtml(label)}</span><span class="opacity-75 text-[11px]">${badge}${entry.dirty ? ' •' : ''}</span>`;
+        btn.addEventListener('click', () => selectFile(key));
+        container.appendChild(btn);
+      }
+    }
+
+    function serializeEntry(entry) {
+      if (entry.kind === 'empty' || !entry.doc) return entry.rawBytes;
+      const payload = HalMsgPack.encode(entry.doc);
+      const targetSize = entry.size;
+      if (payload.length > targetSize) {
+        throw new Error(`${entry.name}: payload (${payload.length} B) exceeds capacity (${targetSize} B).`);
+      }
+      const out = new Uint8Array(targetSize);
+      out.set(payload, 0);
+      return out;
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAllAsZip() {
+      if (workspace.files.size === 0) return;
+      try {
+        const list = [];
+        for (const entry of workspace.files.values()) {
+          list.push({ name: entry.name, data: serializeEntry(entry) });
+        }
+        const zipBytes = buildZip(list);
+        triggerDownload(new Blob([zipBytes], { type: 'application/zip' }), 'kirby_fl_edited_saves.zip');
+        for (const entry of workspace.files.values()) entry.dirty = false;
+        renderSlotBar();
+        showToast(`Downloaded ${list.length} save file${list.length === 1 ? '' : 's'} in kirby_fl_edited_saves.zip.`);
+      } catch (err) {
+        showToast(`Export failed: ${err.message}`, true);
+      }
+    }
+
+    function downloadCurrentFile() {
+      const entry = activeEntry();
+      if (!entry) return;
+      try {
+        const bytes = serializeEntry(entry);
+        triggerDownload(new Blob([bytes], { type: 'application/octet-stream' }), entry.name);
+        entry.dirty = false;
+        renderSlotBar();
+        showToast(`Downloaded "${entry.name}" (${bytes.length.toLocaleString()} bytes).`);
+      } catch (err) {
+        showToast(`Save failed: ${err.message}`, true);
+      }
+    }
+
+    function exportCurrentJson() {
+      const entry = activeEntry();
+      if (!entry || !entry.doc) return;
+      const json = JSON.stringify(toPlainJson(entry.doc), null, 2);
+      triggerDownload(new Blob([json], { type: 'application/json' }), entry.name + '.json');
+      showToast(`Exported ${entry.name}.json.`);
+    }
+
+    // =========================================================================
+    // 6. Render Panels
+    // =========================================================================
+    function renderSystemPanel() {
+      const entry = activeEntry();
+      if (!entry || entry.kind !== 'system') return;
+      const gen = entry.rootMap.get('General');
+      const sample = entry.rootMap.get('Sample');
+      document.getElementById('sysLastSlot').value = String(getScalar(gen, 'LastSelectedFileIndex') ?? 0);
+      document.getElementById('sysBootCount').value = Number(getScalar(sample, 'BootCount') ?? 0);
+      document.getElementById('sysTitleMenu').checked = Boolean(getScalar(gen, 'IsUnlockedTitleMenu'));
+      document.getElementById('sysDlcBooted').checked = Boolean(getScalar(gen, 'IsBootedAfterDlcUpgrade'));
+    }
+
+    function renderEmptySlotPanel() {
+      const entry = activeEntry();
+      document.getElementById('emptySlotTitle').textContent = `Empty Save Slot (${entry.name})`;
+      const row = document.getElementById('cloneSlotRow');
+      row.innerHTML = '';
+      const activeSlots = Array.from(workspace.files.values()).filter((e) => e.kind === 'slot');
+      if (activeSlots.length === 0) {
+        row.innerHTML = '<span class="text-xs text-slate-400">Load an active slot (like file0) to copy data into this empty slot.</span>';
+        return;
+      }
+      for (const src of activeSlots) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-semibold transition';
+        btn.textContent = `Clone from ${src.name} into ${entry.name}`;
+        btn.addEventListener('click', () => {
+          const clonedBytes = serializeEntry(src);
+          const { obj, endPos } = HalMsgPack.decode(clonedBytes);
+          entry.kind = 'slot';
+          entry.size = clonedBytes.length;
+          entry.endPos = endPos;
+          entry.dataId = src.dataId;
+          entry.doc = obj;
+          entry.rootMap = childMap(obj.get('root'));
+          entry.rawBytes = clonedBytes;
+          entry.dirty = true;
+          selectFile(entry.name);
+          showToast(`Cloned ${src.name} into ${entry.name}.`);
+        });
+        row.appendChild(btn);
+      }
+    }
+
+    function renderSlotAll() {
+      const entry = activeEntry();
+      if (!entry || entry.kind !== 'slot') return;
+      renderMainTab();
+      renderAbilitiesTab();
+      renderStagesTab();
+      renderTownTab();
+      renderFiguresTab();
+      renderRawTab();
+      updateStats();
+    }
+
+    function updateStats() {
+      const entry = activeEntry();
+      if (!entry || entry.kind !== 'slot') return;
+      const rootMap = entry.rootMap;
+      const subMap = rootMap.get('CopyAbilitySubKindDatas')?.get(8);
+      let bp = 0, ev = 0, totalForms = 0;
+      if (subMap) {
+        for (const forms of Object.values(PLAYABLE_ABILITIES)) {
+          for (const f of forms) {
+            totalForms++;
+            const node = subMap.get(f);
+            if (!node) continue;
+            if (getScalar(node, 'IsGotBlueprint')) bp++;
+            if (getScalar(node, 'IsEvolved')) ev++;
+          }
+        }
+      }
+      document.getElementById('statBlueprints').textContent = `${bp} / ${totalForms}`;
+      document.getElementById('statEvolved').textContent = `${ev} / ${totalForms}`;
+
+      const countFigs = (sec) => {
+        const m = rootMap.get(sec)?.get(8);
+        if (!m) return [0, 0];
+        let own = 0, tot = 0;
+        for (const [k, node] of m.entries) {
+          if (k === 'Invalid') continue;
+          tot++;
+          if ((getScalar(node, 'GetNum') || 0) > 0) own++;
+        }
+        return [own, tot];
+      };
+      const [bOwn, bTot] = countFigs('Figures');
+      const [dOwn, dTot] = countFigs('DlcFigures');
+      document.getElementById('statBaseFigs').textContent = `${bOwn} / ${bTot}`;
+      document.getElementById('statDlcFigs').textContent = dTot ? `${dOwn} / ${dTot}` : 'N/A';
+
+      const stMap = rootMap.get('StoryStages')?.get(8);
+      if (stMap) {
+        let wd = 0;
+        for (const [k, node] of stMap.entries) {
+          if (k === 'Invalid') continue;
+          const cleared = Boolean(getScalar(node, 'IsCleared'));
+          const mission = childMap(node).get('Mission');
+          const mMap = mission ? childMap(mission) : null;
+          const rescuedArr = mMap?.get('IsRescuedArray')?.get(7) || [];
+          const custArr = mMap?.get('CustomMissionPhaseArray')?.get(7) || [];
+          if (cleared && !BOSS_OR_NO_CAGE_STAGES.has(k)) wd += 3;
+          wd += rescuedArr.filter(Boolean).length;
+          wd += custArr.filter((x) => x === 'Successed').length;
+        }
+        document.getElementById('statWaddleDees').textContent = String(wd);
+      }
+    }
+
+    function renderMainTab() {
+      const rootMap = activeEntry().rootMap;
+      const player = rootMap.get('Player');
+      const town = rootMap.get('Town');
+
+      document.getElementById('inpStarCoins').value = getScalar(player, 'PointStarCount') ?? 0;
+      document.getElementById('inpRareStones').value = getScalar(player, 'RarePieceCount') ?? 0;
+      const hasStarry = childMap(player).has('PointMeteorCount');
+      const starryInp = document.getElementById('inpStarryCoins');
+      starryInp.disabled = !hasStarry;
+      starryInp.value = hasStarry ? (getScalar(player, 'PointMeteorCount') ?? 0) : 0;
+
+      document.getElementById('selDifficulty').value = rootMap.get('DifficultyLevelKind')?.get(4) || 'Casual';
+      document.getElementById('chkLifeUp1p').checked = Boolean(getScalar(player, 'IsLifeUp'));
+      document.getElementById('chkLifeUp2p').checked = Boolean(getScalar(player, 'IsLifeUp2p'));
+      document.getElementById('chkPowerUpShop').checked = Boolean(getScalar(town, 'IsEnabledToStrengthenCopyAbility'));
+      document.getElementById('chkRareHud').checked = Boolean(getScalar(player, 'IsUnlockedRarePieceInfo'));
+      document.getElementById('chkStarryHud').checked = hasStarry ? Boolean(getScalar(player, 'IsUnlockedPointMeteorInfo')) : false;
+      document.getElementById('chkStarryHud').disabled = !hasStarry;
+      document.getElementById('chkHalRoom1').checked = Boolean(rootMap.get('IsFoundHalRoom1')?.get(4));
+      document.getElementById('inpAtkTimer').value = getScalar(player, 'StrengthUpRestTime') ?? 0;
+      document.getElementById('inpSpdTimer').value = getScalar(player, 'SpeedUpRestTime') ?? 0;
+    }
+
+    function renderAbilitiesTab() {
+      const entry = activeEntry();
+      const tbody = document.getElementById('abilitiesTbody');
+      const filter = document.getElementById('abilitySearch').value.trim().toLowerCase();
+      tbody.innerHTML = '';
+      if (!entry || entry.kind !== 'slot') return;
+
+      const baseMap = entry.rootMap.get('CopyAbilitys').get(8);
+      const subMap = entry.rootMap.get('CopyAbilitySubKindDatas').get(8);
+
+      for (const [baseKey, forms] of Object.entries(PLAYABLE_ABILITIES)) {
+        const baseNode = baseMap.get(baseKey);
+        const equipped = baseNode ? getScalar(baseNode, 'SubKindSetting') : baseKey;
+        const matchingForms = forms.filter((f) => {
+          if (!filter) return true;
+          return (ABILITY_NAMES[f] || f).toLowerCase().includes(filter) || baseKey.toLowerCase().includes(filter);
+        });
+        if (matchingForms.length === 0) continue;
+
+        matchingForms.forEach((formKey, idx) => {
+          const node = subMap.get(formKey);
+          if (!node) return;
+          const isBase = formKey === baseKey;
+          const bp = Boolean(getScalar(node, 'IsGotBlueprint'));
+          const ev = Boolean(getScalar(node, 'IsEvolved'));
+          const rm = Boolean(getScalar(node, 'IsAddedAbilityRoom'));
+          const ls = Boolean(getScalar(node, 'IsAddedAbilityList'));
+          const pw = Number(getScalar(node, 'StrengthenedCount') || 0);
+          const noPw = NO_POWERUP.has(formKey);
+
+          const tr = document.createElement('tr');
+          tr.className = isBase ? 'bg-slate-50/70 hover:bg-pink-50/40' : 'hover:bg-pink-50/30';
+          const equipCell = idx === 0
+            ? `<select data-base-equip="${baseKey}" class="px-2.5 py-1 text-xs border border-slate-300 rounded-md bg-white">
+                 ${forms.map((f) => `<option value="${f}" ${equipped === f ? 'selected' : ''}>${escapeHtml(ABILITY_NAMES[f] || f)}</option>`).join('')}
+               </select>`
+            : '<span class="text-xs text-slate-300">—</span>';
+
+          tr.innerHTML = `
+            <td class="px-4 py-2 ${isBase ? 'font-semibold text-slate-900' : 'pl-8 text-slate-700'}">
+              ${isBase ? '' : '<span class="text-slate-400 mr-1">↳</span>'}${escapeHtml(ABILITY_NAMES[formKey] || formKey)}
+            </td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-sub="${formKey}" data-base="${baseKey}" data-field="IsGotBlueprint" ${bp ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-sub="${formKey}" data-base="${baseKey}" data-field="IsEvolved" ${ev ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-sub="${formKey}" data-base="${baseKey}" data-field="IsAddedAbilityRoom" ${rm ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-sub="${formKey}" data-base="${baseKey}" data-field="IsAddedAbilityList" ${ls ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" /></td>
+            <td class="px-3 py-2 text-center">
+              ${noPw ? '<span class="text-xs text-slate-400">N/A</span>' : `<input type="number" min="0" max="5" value="${pw}" data-sub-pw="${formKey}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" />`}
+            </td>
+            <td class="px-4 py-2">${equipCell}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function renderStagesTab() {
+      const entry = activeEntry();
+      const thead = document.getElementById('stagesThead');
+      const tbody = document.getElementById('stagesTbody');
+      const worldCard = document.getElementById('worldUnlockCard');
+      const worldGrid = document.getElementById('worldUnlockGrid');
+      tbody.innerHTML = '';
+      worldGrid.innerHTML = '';
+      if (!entry || entry.kind !== 'slot') return;
+
+      const rootMap = entry.rootMap;
+      const tab = workspace.stageTab;
+      document.getElementById('btnStageMaxRescues').classList.toggle('hidden', tab !== 'story' && tab !== 'dlc');
+
+      if (tab === 'story' || tab === 'dlc') {
+        const lvlSec = tab === 'story' ? 'StoryLevels' : 'DlcLevels';
+        const stgSec = tab === 'story' ? 'StoryStages' : 'DlcStages';
+        const lvlMap = rootMap.get(lvlSec)?.get(8);
+        const stgMap = rootMap.get(stgSec)?.get(8);
+
+        if (!stgMap) {
+          worldCard.classList.add('hidden');
+          thead.innerHTML = '';
+          tbody.innerHTML = '<tr><td class="p-4 text-slate-500">This save does not contain Switch 2 DLC Starry Stages.</td></tr>';
+          return;
+        }
+
+        worldCard.classList.remove('hidden');
+        document.getElementById('worldUnlockTitle').textContent = tab === 'story' ? 'Story Worlds Unlocked' : 'Switch 2 Star-Crossed World Areas Unlocked';
+        if (lvlMap) {
+          for (const [k, node] of lvlMap.entries) {
+            if (k === 'Invalid') continue;
+            const unlocked = Boolean(getScalar(node, 'IsUnlocked'));
+            const hasBoss = childMap(node).has('IsBossUnlocked');
+            const bossUnlocked = hasBoss ? Boolean(getScalar(node, 'IsBossUnlocked')) : false;
+            const card = document.createElement('div');
+            card.className = 'p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col gap-1.5 text-xs';
+            card.innerHTML = `
+              <div class="font-semibold text-slate-800">${escapeHtml(WORLD_NAMES[k] || k)} <span class="text-slate-400 font-normal">(${k})</span></div>
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" data-lvl-sec="${lvlSec}" data-lvl-key="${k}" data-lvl-field="IsUnlocked" ${unlocked ? 'checked' : ''} class="w-3.5 h-3.5 rounded text-pink-600" />
+                  Unlocked
+                </label>
+                ${hasBoss ? `<label class="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" data-lvl-sec="${lvlSec}" data-lvl-key="${k}" data-lvl-field="IsBossUnlocked" ${bossUnlocked ? 'checked' : ''} class="w-3.5 h-3.5 rounded text-indigo-600" />
+                  Boss Open
+                </label>` : ''}
+              </div>
+            `;
+            worldGrid.appendChild(card);
+          }
+        }
+
+        const rescueLabel = tab === 'story' ? 'Hidden Waddle Dees (0–5)' : 'Hidden Starries (0–5)';
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">Stage</th>
+            ${tab === 'dlc' ? '<th class="px-3 py-3 text-center">Appeared</th>' : ''}
+            <th class="px-3 py-3 text-center">Unlocked</th>
+            <th class="px-3 py-3 text-center">Cleared</th>
+            <th class="px-3 py-3 text-center">${rescueLabel}</th>
+            <th class="px-3 py-3 text-center">Missions Done (0–4)</th>
+          </tr>
+        `;
+
+        for (const [k, node] of stgMap.entries) {
+          if (k === 'Invalid') continue;
+          const unlocked = Boolean(getScalar(node, 'IsUnlocked'));
+          const cleared = Boolean(getScalar(node, 'IsCleared'));
+          const appeared = tab === 'dlc' ? Boolean(getScalar(node, 'IsAppeared')) : false;
+          const mission = childMap(node).get('Mission');
+          const mMap = mission ? childMap(mission) : null;
+          const rescuedArr = mMap?.get('IsRescuedArray')?.get(7) || [];
+          const custArr = mMap?.get('CustomMissionPhaseArray')?.get(7) || [];
+          const rescuedCnt = rescuedArr.filter(Boolean).length;
+          const missionCnt = custArr.filter((x) => x === 'Successed').length;
+          const noCage = tab === 'story' && BOSS_OR_NO_CAGE_STAGES.has(k);
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-pink-50/30';
+          tr.innerHTML = `
+            <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(k)}${noCage ? ' <span class="text-xs text-slate-400">(Boss/Intro)</span>' : ''}</td>
+            ${tab === 'dlc' ? `<td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsAppeared" ${appeared ? 'checked' : ''} class="w-4 h-4 rounded text-fuchsia-600" /></td>` : ''}
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsUnlocked" ${unlocked ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsCleared" ${cleared ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600" /></td>
+            <td class="px-3 py-2 text-center">
+              ${noCage ? '<span class="text-xs text-slate-400">N/A</span>' : `<input type="number" min="0" max="${rescuedArr.length}" value="${rescuedCnt}" data-stg-sec="${stgSec}" data-stg-rescue="${k}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" />`}
+            </td>
+            <td class="px-3 py-2 text-center">
+              <input type="number" min="0" max="${custArr.length}" value="${missionCnt}" data-stg-sec="${stgSec}" data-stg-mission="${k}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" />
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } else {
+        worldCard.classList.add('hidden');
+        const stgSec = tab === 'cstage' ? 'CstageStages' : 'EstoryStages';
+        const stgMap = rootMap.get(stgSec)?.get(8);
+        thead.innerHTML = `
+          <tr>
+            <th class="px-4 py-3">${tab === 'cstage' ? 'Treasure Road Stage' : 'Isolated Isles Stage'}</th>
+            <th class="px-3 py-3 text-center">Unlocked</th>
+            <th class="px-3 py-3 text-center">Cleared</th>
+          </tr>
+        `;
+        if (!stgMap) return;
+        for (const [k, node] of stgMap.entries) {
+          if (k === 'Invalid') continue;
+          const unlocked = Boolean(getScalar(node, 'IsUnlocked'));
+          const cleared = Boolean(getScalar(node, 'IsCleared'));
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-pink-50/30';
+          tr.innerHTML = `
+            <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(k)}</td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsUnlocked" ${unlocked ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsCleared" ${cleared ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600" /></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+    }
+
+    function renderTownTab() {
+      const rootMap = activeEntry().rootMap;
+      const arenaEl = document.getElementById('arenaContainer');
+      arenaEl.innerHTML = '';
+      const arenaUnlock = childMap(rootMap.get('Arena')).get('IsUnlockedArray').get(8);
+      const arenaClear = childMap(rootMap.get('Arena')).get('IsClearedArray').get(8);
+      const dlcArena = rootMap.get('DlcArena');
+
+      for (const [key, label, isDlc] of ARENA_CUPS) {
+        if (isDlc && !dlcArena) continue;
+        const unlocked = isDlc ? Boolean(getScalar(dlcArena, 'IsUnlocked')) : Boolean(arenaUnlock.get(key));
+        const cleared = isDlc ? Boolean(getScalar(dlcArena, 'IsCleared')) : Boolean(arenaClear.get(key));
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-sm';
+        row.innerHTML = `
+          <span class="font-medium text-slate-800">${escapeHtml(label)}</span>
+          <div class="flex items-center gap-4">
+            <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+              <input type="checkbox" data-arena-key="${key}" data-arena-kind="unlock" data-arena-dlc="${isDlc ? '1' : '0'}" ${unlocked ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" />
+              Unlocked
+            </label>
+            <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+              <input type="checkbox" data-arena-key="${key}" data-arena-kind="clear" data-arena-dlc="${isDlc ? '1' : '0'}" ${cleared ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600" />
+              Cleared
+            </label>
+          </div>
+        `;
+        arenaEl.appendChild(row);
+      }
+
+      const mfEl = document.getElementById('mouthfulContainer');
+      mfEl.innerHTML = '';
+      const addMouthfuls = (sectionName, badge) => {
+        const m = rootMap.get(sectionName)?.get(8);
+        if (!m) return;
+        for (const [k, node] of m.entries) {
+          if (k === 'Invalid') continue;
+          const watched = Boolean(getScalar(node, 'IsWatchedGetDemo'));
+          const lbl = document.createElement('label');
+          lbl.className = 'flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer';
+          lbl.innerHTML = `
+            <input type="checkbox" data-mf-sec="${sectionName}" data-mf-key="${k}" ${watched ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600" />
+            <span class="truncate text-xs font-medium text-slate-700">${escapeHtml(k)}${badge ? ' <span class="text-fuchsia-600">(DLC)</span>' : ''}</span>
+          `;
+          mfEl.appendChild(lbl);
+        }
+      };
+      addMouthfuls('DeformAbilitySubKindDatas', false);
+      addMouthfuls('DeformAbilitySubKindDatasDlc', true);
+
+      const townEl = document.getElementById('townContainer');
+      townEl.innerHTML = '';
+      const unlockMap = childMap(rootMap.get('Town')).get('UnlockPhaseArray').get(8);
+      for (const [key, label] of TOWN_FACILITIES) {
+        if (!unlockMap.has(key)) continue;
+        const cur = unlockMap.get(key);
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100';
+        div.innerHTML = `
+          <span class="text-xs font-medium text-slate-700 truncate">${escapeHtml(label)}</span>
+          <select data-town-key="${key}" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white">
+            <option value="Locked" ${cur === 'Locked' ? 'selected' : ''}>Locked</option>
+            <option value="Unlocked" ${cur === 'Unlocked' ? 'selected' : ''}>Unlocked</option>
+            <option value="WatchedUnlockEvent" ${cur === 'WatchedUnlockEvent' ? 'selected' : ''}>Active (Watched)</option>
+          </select>
+        `;
+        townEl.appendChild(div);
+      }
+    }
+
+    function renderFiguresTab() {
+      const entry = activeEntry();
+      const grid = document.getElementById('figuresGrid');
+      grid.innerHTML = '';
+      if (!entry || entry.kind !== 'slot') return;
+
+      const secName = workspace.figTab === 'dlc' ? 'DlcFigures' : 'Figures';
+      const figMap = entry.rootMap.get(secName)?.get(8);
+      if (!figMap) {
+        grid.innerHTML = '<p class="text-sm text-slate-500 col-span-full">This save file does not contain Switch 2 DLC Vol. EX figures.</p>';
+        return;
+      }
+
+      const q = document.getElementById('figureSearch').value.trim().toLowerCase();
+      let shown = 0;
+      for (const [key, node] of figMap.entries) {
+        if (key === 'Invalid') continue;
+        if (q && !key.toLowerCase().includes(q)) continue;
+        shown++;
+        const num = Number(getScalar(node, 'GetNum') || 0);
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/70';
+        card.innerHTML = `
+          <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+            <input type="checkbox" data-fig-sec="${secName}" data-fig-chk="${key}" ${num > 0 ? 'checked' : ''} class="w-4 h-4 rounded text-pink-600 shrink-0" />
+            <span class="text-xs font-medium text-slate-700 truncate" title="${escapeHtml(key)}">${escapeHtml(key)}</span>
+          </label>
+          <input type="number" min="0" max="99" value="${num}" data-fig-sec="${secName}" data-fig-num="${key}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md bg-white shrink-0" />
+        `;
+        grid.appendChild(card);
+      }
+      if (shown === 0) grid.innerHTML = '<p class="text-sm text-slate-500 col-span-full">No figures match your search filter.</p>';
+    }
+
+    function renderRawTab() {
+      const entry = activeEntry();
+      if (!entry || !entry.rootMap) return;
+      const sel = document.getElementById('rawSectionSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      for (const key of entry.rootMap.keys()) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = key;
+        sel.appendChild(opt);
+      }
+      sel.value = entry.rootMap.has(prev) ? prev : 'Player';
+      updateRawPreview();
+    }
+
+    function updateRawPreview() {
+      const entry = activeEntry();
+      if (!entry || !entry.rootMap) return;
+      const key = document.getElementById('rawSectionSelect').value;
+      const node = entry.rootMap.get(key);
+      const text = JSON.stringify(toPlainJson(node), null, 2);
+      document.getElementById('rawPreview').textContent =
+        text.length > 60000 ? text.slice(0, 60000) + '\n\n... (truncated in preview — click Export JSON for full dump)' : text;
+    }
+
+    // =========================================================================
+    // 7. Event Wiring
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${target}`));
+      });
+    });
+
+    const fileInput = document.getElementById('fileInput');
+    const folderInput = document.getElementById('folderInput');
+    document.getElementById('btnOpen').addEventListener('click', () => fileInput.click());
+    document.getElementById('btnOpenHero').addEventListener('click', () => fileInput.click());
+    document.getElementById('btnOpenFolder').addEventListener('click', () => folderInput.click());
+    document.getElementById('btnOpenFolderHero').addEventListener('click', () => folderInput.click());
+
+    fileInput.addEventListener('change', (e) => { if (e.target.files?.length) loadFileList(e.target.files); fileInput.value = ''; });
+    folderInput.addEventListener('change', (e) => { if (e.target.files?.length) loadFileList(e.target.files); folderInput.value = ''; });
+
+    ['dragenter', 'dragover'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.add('drop-active'); }));
+    ['dragleave', 'drop'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.remove('drop-active'); }));
+    window.addEventListener('drop', async (e) => {
+      const items = e.dataTransfer?.items;
+      if (items && items.length > 0 && typeof items[0].webkitGetAsEntry === 'function') {
+        const collected = [];
+        const walk = (entry) => new Promise((resolve) => {
+          if (entry.isFile) {
+            entry.file((f) => { collected.push(f); resolve(); }, () => resolve());
+          } else if (entry.isDirectory) {
+            const reader = entry.createReader();
+            reader.readEntries(async (entries) => {
+              for (const child of entries) await walk(child);
+              resolve();
+            }, () => resolve());
+          } else { resolve(); }
+        });
+        for (const it of Array.from(items)) {
+          const ent = it.webkitGetAsEntry();
+          if (ent) await walk(ent);
+        }
+        if (collected.length) { loadFileList(collected); return; }
+      }
+      if (e.dataTransfer?.files?.length) loadFileList(e.dataTransfer.files);
+    });
+
+    document.getElementById('btnSaveAll').addEventListener('click', downloadAllAsZip);
+    document.getElementById('btnSave').addEventListener('click', downloadCurrentFile);
+    document.getElementById('btnExportJson').addEventListener('click', exportCurrentJson);
+
+    // System panel bindings
+    document.getElementById('sysLastSlot').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('General'), 'LastSelectedFileIndex', Number(e.target.value)));
+    document.getElementById('sysBootCount').addEventListener('input', (e) => setScalar(activeEntry().rootMap.get('Sample'), 'BootCount', Math.max(0, Number(e.target.value) || 0)));
+    document.getElementById('sysTitleMenu').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('General'), 'IsUnlockedTitleMenu', e.target.checked));
+    document.getElementById('sysDlcBooted').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('General'), 'IsBootedAfterDlcUpgrade', e.target.checked));
+
+    // Main tab bindings
+    document.getElementById('inpStarCoins').addEventListener('input', (e) => setScalar(activeEntry().rootMap.get('Player'), 'PointStarCount', Math.max(0, Math.min(99999, Number(e.target.value) || 0))));
+    document.getElementById('inpRareStones').addEventListener('input', (e) => {
+      const v = Math.max(0, Math.min(999, Number(e.target.value) || 0));
+      setScalar(activeEntry().rootMap.get('Player'), 'RarePieceCount', v);
+      if (v > 0) { setScalar(activeEntry().rootMap.get('Player'), 'IsUnlockedRarePieceInfo', true); document.getElementById('chkRareHud').checked = true; }
+    });
+    document.getElementById('inpStarryCoins').addEventListener('input', (e) => {
+      const v = Math.max(0, Math.min(99999, Number(e.target.value) || 0));
+      setScalar(activeEntry().rootMap.get('Player'), 'PointMeteorCount', v);
+      if (v > 0) { setScalar(activeEntry().rootMap.get('Player'), 'IsUnlockedPointMeteorInfo', true); document.getElementById('chkStarryHud').checked = true; }
+    });
+
+    document.querySelectorAll('.max-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(btn.dataset.maxTarget);
+        if (inp.disabled) return;
+        inp.value = btn.dataset.maxVal;
+        inp.dispatchEvent(new Event('input'));
+      });
+    });
+    document.getElementById('btnMaxCurrencies').addEventListener('click', () => {
+      document.querySelectorAll('.max-btn').forEach((b) => b.click());
+      showToast('Maxed all available currencies.');
+    });
+
+    document.getElementById('selDifficulty').addEventListener('change', (e) => { activeEntry().rootMap.get('DifficultyLevelKind').set(4, e.target.value); markDirty(); });
+    document.getElementById('chkLifeUp1p').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('Player'), 'IsLifeUp', e.target.checked));
+    document.getElementById('chkLifeUp2p').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('Player'), 'IsLifeUp2p', e.target.checked));
+    document.getElementById('chkPowerUpShop').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('Town'), 'IsEnabledToStrengthenCopyAbility', e.target.checked));
+    document.getElementById('chkRareHud').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('Player'), 'IsUnlockedRarePieceInfo', e.target.checked));
+    document.getElementById('chkStarryHud').addEventListener('change', (e) => setScalar(activeEntry().rootMap.get('Player'), 'IsUnlockedPointMeteorInfo', e.target.checked));
+    document.getElementById('chkHalRoom1').addEventListener('change', (e) => { activeEntry().rootMap.get('IsFoundHalRoom1')?.set(4, e.target.checked); markDirty(); });
+    document.getElementById('inpAtkTimer').addEventListener('input', (e) => setScalar(activeEntry().rootMap.get('Player'), 'StrengthUpRestTime', Math.max(0, Number(e.target.value) || 0)));
+    document.getElementById('inpSpdTimer').addEventListener('input', (e) => setScalar(activeEntry().rootMap.get('Player'), 'SpeedUpRestTime', Math.max(0, Number(e.target.value) || 0)));
+
+    // Abilities tab
+    document.getElementById('abilitySearch').addEventListener('input', renderAbilitiesTab);
+    document.getElementById('abilitiesTbody').addEventListener('change', (e) => {
+      const t = e.target;
+      const rootMap = activeEntry().rootMap;
+      if (t.dataset.sub && t.dataset.field) {
+        const subNode = rootMap.get('CopyAbilitySubKindDatas').get(8).get(t.dataset.sub);
+        setScalar(subNode, t.dataset.field, t.checked);
+        if (t.checked && t.dataset.base) {
+          const baseNode = rootMap.get('CopyAbilitys').get(8).get(t.dataset.base);
+          setScalar(baseNode, 'IsGotten', true);
+          setScalar(baseNode, 'IsAddedAbilityRoom', true);
+        }
+        updateStats();
+      } else if (t.dataset.subPw) {
+        const v = Math.max(0, Math.min(5, Number(t.value) || 0));
+        t.value = v;
+        setScalar(rootMap.get('CopyAbilitySubKindDatas').get(8).get(t.dataset.subPw), 'StrengthenedCount', v);
+      } else if (t.dataset.baseEquip) {
+        setScalar(rootMap.get('CopyAbilitys').get(8).get(t.dataset.baseEquip), 'SubKindSetting', t.value);
+      }
+    });
+
+    document.getElementById('btnUnlockBlueprints').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const baseMap = rootMap.get('CopyAbilitys').get(8);
+      const subMap = rootMap.get('CopyAbilitySubKindDatas').get(8);
+      for (const [b, forms] of Object.entries(PLAYABLE_ABILITIES)) {
+        setScalar(baseMap.get(b), 'IsGotten', true);
+        setScalar(baseMap.get(b), 'IsAddedAbilityRoom', true);
+        for (const f of forms) {
+          setScalar(subMap.get(f), 'IsGotBlueprint', true);
+          setScalar(subMap.get(f), 'IsAddedAbilityRoom', true);
+        }
+      }
+      renderAbilitiesTab(); updateStats();
+      showToast('Unlocked all Copy Ability blueprints.');
+    });
+
+    document.getElementById('btnUnlockAllAbilities').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const baseMap = rootMap.get('CopyAbilitys').get(8);
+      const subMap = rootMap.get('CopyAbilitySubKindDatas').get(8);
+      for (const [b, forms] of Object.entries(PLAYABLE_ABILITIES)) {
+        setScalar(baseMap.get(b), 'IsGotten', true);
+        setScalar(baseMap.get(b), 'IsAddedAbilityRoom', true);
+        setScalar(baseMap.get(b), 'SubKindSetting', forms[forms.length - 1]);
+        for (const f of forms) {
+          setScalar(subMap.get(f), 'IsGotBlueprint', true);
+          setScalar(subMap.get(f), 'IsEvolved', true);
+          setScalar(subMap.get(f), 'IsAddedAbilityRoom', true);
+          setScalar(subMap.get(f), 'IsAddedAbilityList', true);
+        }
+      }
+      setScalar(rootMap.get('Town'), 'IsEnabledToStrengthenCopyAbility', true);
+      document.getElementById('chkPowerUpShop').checked = true;
+      renderAbilitiesTab(); updateStats();
+      showToast('Unlocked & evolved all 36 Copy Ability forms.');
+    });
+
+    const bulkPower = (lvl) => {
+      const subMap = activeEntry().rootMap.get('CopyAbilitySubKindDatas').get(8);
+      for (const forms of Object.values(PLAYABLE_ABILITIES)) {
+        for (const f of forms) { if (!NO_POWERUP.has(f)) setScalar(subMap.get(f), 'StrengthenedCount', lvl); }
+      }
+      renderAbilitiesTab();
+      showToast(`Set Power-Up level to +${lvl} on all eligible abilities.`);
+    };
+    document.getElementById('btnPowerUp2').addEventListener('click', () => bulkPower(2));
+    document.getElementById('btnPowerUp5').addEventListener('click', () => bulkPower(5));
+    document.getElementById('btnPowerUp0').addEventListener('click', () => bulkPower(0));
+
+    // Town / Arena / Mouthful
+    document.getElementById('arenaContainer').addEventListener('change', (e) => {
+      const t = e.target; if (!t.dataset.arenaKey) return;
+      const rootMap = activeEntry().rootMap;
+      if (t.dataset.arenaDlc === '1') {
+        setScalar(rootMap.get('DlcArena'), t.dataset.arenaKind === 'unlock' ? 'IsUnlocked' : 'IsCleared', t.checked);
+      } else {
+        const arrName = t.dataset.arenaKind === 'unlock' ? 'IsUnlockedArray' : 'IsClearedArray';
+        childMap(rootMap.get('Arena')).get(arrName).get(8).set(t.dataset.arenaKey, t.checked);
+        markDirty();
+      }
+    });
+    document.getElementById('btnUnlockArena').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const arr = childMap(rootMap.get('Arena')).get('IsUnlockedArray').get(8);
+      for (const [k, , isDlc] of ARENA_CUPS) {
+        if (!isDlc) arr.set(k, true);
+        else if (rootMap.get('DlcArena')) setScalar(rootMap.get('DlcArena'), 'IsUnlocked', true);
+      }
+      markDirty(); renderTownTab();
+      showToast('Unlocked all Colosseum cups.');
+    });
+
+    document.getElementById('mouthfulContainer').addEventListener('change', (e) => {
+      const t = e.target; if (!t.dataset.mfSec) return;
+      setScalar(activeEntry().rootMap.get(t.dataset.mfSec).get(8).get(t.dataset.mfKey), 'IsWatchedGetDemo', t.checked);
+    });
+    document.getElementById('btnUnlockMouthful').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      for (const sec of ['DeformAbilitySubKindDatas', 'DeformAbilitySubKindDatasDlc']) {
+        const m = rootMap.get(sec)?.get(8);
+        if (!m) continue;
+        for (const [k, node] of m.entries) { if (k !== 'Invalid') setScalar(node, 'IsWatchedGetDemo', true); }
+      }
+      renderTownTab();
+      showToast('Marked all Mouthful Modes discovered.');
+    });
+
+    document.getElementById('townContainer').addEventListener('change', (e) => {
+      const t = e.target; if (!t.dataset.townKey) return;
+      childMap(activeEntry().rootMap.get('Town')).get('UnlockPhaseArray').get(8).set(t.dataset.townKey, t.value);
+      markDirty();
+    });
+    document.getElementById('btnUnlockTown').addEventListener('click', () => {
+      const arr = childMap(activeEntry().rootMap.get('Town')).get('UnlockPhaseArray').get(8);
+      for (const [key] of TOWN_FACILITIES) { if (arr.has(key) && arr.get(key) === 'Locked') arr.set(key, 'WatchedUnlockEvent'); }
+      markDirty(); renderTownTab();
+      showToast('Unlocked all Waddle Dee Town facilities.');
+    });
+
+    // Figures
+    document.getElementById('btnFigTabBase').addEventListener('click', () => {
+      workspace.figTab = 'base';
+      document.getElementById('btnFigTabBase').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white';
+      document.getElementById('btnFigTabDlc').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200';
+      renderFiguresTab();
+    });
+    document.getElementById('btnFigTabDlc').addEventListener('click', () => {
+      workspace.figTab = 'dlc';
+      document.getElementById('btnFigTabDlc').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white';
+      document.getElementById('btnFigTabBase').className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200';
+      renderFiguresTab();
+    });
+    document.getElementById('figureSearch').addEventListener('input', renderFiguresTab);
+
+    document.getElementById('figuresGrid').addEventListener('change', (e) => {
+      const t = e.target;
+      const rootMap = activeEntry().rootMap;
+      if (t.dataset.figChk) {
+        const node = rootMap.get(t.dataset.figSec).get(8).get(t.dataset.figChk);
+        const newNum = t.checked ? Math.max(1, Number(getScalar(node, 'GetNum') || 0)) : 0;
+        setScalar(node, 'GetNum', newNum);
+        const numInp = t.closest('div').querySelector('input[type="number"]');
+        if (numInp) numInp.value = newNum;
+        updateStats();
+      } else if (t.dataset.figNum) {
+        const v = Math.max(0, Math.min(99, Number(t.value) || 0));
+        t.value = v;
+        const node = rootMap.get(t.dataset.figSec).get(8).get(t.dataset.figNum);
+        setScalar(node, 'GetNum', v);
+        const chk = t.closest('div').querySelector('input[type="checkbox"]');
+        if (chk) chk.checked = v > 0;
+        updateStats();
+      }
+    });
+
+    const setAllFigs = (count) => {
+      const sec = workspace.figTab === 'dlc' ? 'DlcFigures' : 'Figures';
+      const m = activeEntry().rootMap.get(sec)?.get(8);
+      if (!m) return;
+      for (const [k, node] of m.entries) {
+        if (k === 'Invalid') continue;
+        if (Number(getScalar(node, 'GetNum') || 0) < count) setScalar(node, 'GetNum', count);
+      }
+      renderFiguresTab(); updateStats();
+      showToast(`Set all ${workspace.figTab === 'dlc' ? 'Vol. EX' : 'Base'} figures to at least x${count}.`);
+    };
+    document.getElementById('btnUnlockAllFigs').addEventListener('click', () => setAllFigs(1));
+    document.getElementById('btnMaxAllFigs').addEventListener('click', () => setAllFigs(99));
+
+    // Stages, Levels & Waddle Dees tab events
+    const stageSubBtns = {
+      story: 'btnStageSubStory',
+      dlc: 'btnStageSubDlc',
+      cstage: 'btnStageSubCstage',
+      estory: 'btnStageSubEstory',
+    };
+    for (const [mode, id] of Object.entries(stageSubBtns)) {
+      document.getElementById(id).addEventListener('click', () => {
+        workspace.stageTab = mode;
+        for (const [m2, id2] of Object.entries(stageSubBtns)) {
+          document.getElementById(id2).className = m2 === mode
+            ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white'
+            : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200';
+        }
+        renderStagesTab();
+      });
+    }
+
+    document.getElementById('worldUnlockGrid').addEventListener('change', (e) => {
+      const t = e.target;
+      if (!t.dataset.lvlSec) return;
+      const node = activeEntry().rootMap.get(t.dataset.lvlSec).get(8).get(t.dataset.lvlKey);
+      setScalar(node, t.dataset.lvlField, t.checked);
+    });
+
+    document.getElementById('stagesTbody').addEventListener('change', (e) => {
+      const t = e.target;
+      const rootMap = activeEntry().rootMap;
+      if (t.dataset.stgField) {
+        const node = rootMap.get(t.dataset.stgSec).get(8).get(t.dataset.stgKey);
+        setScalar(node, t.dataset.stgField, t.checked);
+        updateStats();
+      } else if (t.dataset.stgRescue) {
+        const node = rootMap.get(t.dataset.stgSec).get(8).get(t.dataset.stgRescue);
+        const arr = childMap(childMap(node).get('Mission')).get('IsRescuedArray').get(7);
+        const cnt = Math.max(0, Math.min(arr.length, Number(t.value) || 0));
+        t.value = cnt;
+        for (let i = 0; i < arr.length; i++) arr[i] = i < cnt;
+        markDirty();
+        updateStats();
+      } else if (t.dataset.stgMission) {
+        const node = rootMap.get(t.dataset.stgSec).get(8).get(t.dataset.stgMission);
+        const arr = childMap(childMap(node).get('Mission')).get('CustomMissionPhaseArray').get(7);
+        const cnt = Math.max(0, Math.min(arr.length, Number(t.value) || 0));
+        t.value = cnt;
+        for (let i = 0; i < arr.length; i++) arr[i] = i < cnt ? 'Successed' : 'Disclosed';
+        markDirty();
+        updateStats();
+      }
+    });
+
+    document.getElementById('btnStageUnlockAll').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const tab = workspace.stageTab;
+      if (tab === 'story' || tab === 'dlc') {
+        const lvlMap = rootMap.get(tab === 'story' ? 'StoryLevels' : 'DlcLevels')?.get(8);
+        if (lvlMap) {
+          for (const [k, node] of lvlMap.entries) {
+            if (k === 'Invalid') continue;
+            setScalar(node, 'IsUnlocked', true);
+            if (childMap(node).has('IsBossUnlocked')) setScalar(node, 'IsBossUnlocked', true);
+          }
+        }
+      }
+      const stgSec = tab === 'story' ? 'StoryStages' : tab === 'dlc' ? 'DlcStages' : tab === 'cstage' ? 'CstageStages' : 'EstoryStages';
+      const stgMap = rootMap.get(stgSec)?.get(8);
+      if (stgMap) {
+        for (const [k, node] of stgMap.entries) {
+          if (k === 'Invalid') continue;
+          if (tab === 'dlc') setScalar(node, 'IsAppeared', true);
+          setScalar(node, 'IsUnlocked', true);
+        }
+      }
+      renderStagesTab(); updateStats();
+      showToast('Unlocked all worlds and stages in current view.');
+    });
+
+    document.getElementById('btnStageClearAll').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const tab = workspace.stageTab;
+      const stgSec = tab === 'story' ? 'StoryStages' : tab === 'dlc' ? 'DlcStages' : tab === 'cstage' ? 'CstageStages' : 'EstoryStages';
+      const stgMap = rootMap.get(stgSec)?.get(8);
+      if (stgMap) {
+        for (const [k, node] of stgMap.entries) {
+          if (k === 'Invalid') continue;
+          if (tab === 'dlc') setScalar(node, 'IsAppeared', true);
+          setScalar(node, 'IsUnlocked', true);
+          setScalar(node, 'IsCleared', true);
+        }
+      }
+      renderStagesTab(); updateStats();
+      showToast('Marked all stages in current view as cleared.');
+    });
+
+    document.getElementById('btnStageMaxRescues').addEventListener('click', () => {
+      const rootMap = activeEntry().rootMap;
+      const tab = workspace.stageTab;
+      if (tab !== 'story' && tab !== 'dlc') return;
+      const stgMap = rootMap.get(tab === 'story' ? 'StoryStages' : 'DlcStages')?.get(8);
+      if (stgMap) {
+        for (const [k, node] of stgMap.entries) {
+          if (k === 'Invalid') continue;
+          if (tab === 'dlc') setScalar(node, 'IsAppeared', true);
+          setScalar(node, 'IsUnlocked', true);
+          setScalar(node, 'IsCleared', true);
+          const mMap = childMap(childMap(node).get('Mission'));
+          const resc = mMap.get('IsRescuedArray').get(7);
+          const cust = mMap.get('CustomMissionPhaseArray').get(7);
+          if (!(tab === 'story' && BOSS_OR_NO_CAGE_STAGES.has(k))) {
+            for (let i = 0; i < resc.length; i++) resc[i] = true;
+          }
+          for (let i = 0; i < cust.length; i++) cust[i] = 'Successed';
+        }
+      }
+      markDirty();
+      renderStagesTab(); updateStats();
+      showToast(tab === 'story' ? 'Maxed all Waddle Dees and missions across all Story Stages.' : 'Maxed all Starries and missions across all Switch 2 Starry Stages.');
+    });
+
+    document.getElementById('rawSectionSelect').addEventListener('change', updateRawPreview);
+  </script>
+</body>
+</html>
