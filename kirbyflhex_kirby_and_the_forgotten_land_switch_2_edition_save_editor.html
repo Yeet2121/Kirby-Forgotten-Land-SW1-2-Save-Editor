@@ -264,10 +264,14 @@
         <!-- Summary Stats Card -->
         <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
           <h2 class="text-base font-semibold text-slate-900 mb-3">Current Save Slot Overview</h2>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
             <div class="p-3 rounded-lg bg-amber-50 border border-amber-100">
-              <div class="text-xs text-amber-700">Waddle Dees (Est.)</div>
+              <div class="text-xs text-amber-700">Waddle Dees</div>
               <div id="statWaddleDees" class="text-lg font-bold text-amber-900 mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-fuchsia-50 border border-fuchsia-100">
+              <div class="text-xs text-fuchsia-700">Starries (DLC)</div>
+              <div id="statStarries" class="text-lg font-bold text-fuchsia-900 mt-0.5">—</div>
             </div>
             <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
               <div class="text-xs text-slate-500">Blueprints</div>
@@ -745,10 +749,111 @@
       DlcLevel8: 'Fallen-Star Volcano',
     };
 
-    const BOSS_OR_NO_CAGE_STAGES = new Set([
-      'Level0Stage1', 'Level1Stage5', 'Level2Stage5', 'Level3Stage5',
-      'Level4Stage5', 'Level5Stage5', 'Level6Stage6', 'Level7Stage1',
-    ]);
+    // Verified per-stage caps: { name, maxHidden, maxMissions, clearReward, isBoss }
+    // Regular stages: CustomMissionPhaseArray[0] = "Save all hidden", [1..3] = 3 secret missions.
+    // Boss stages: maxHidden = 0, CustomMissionPhaseArray[0..3] = 4 boss missions, clearReward = 3.
+    // Intro/Finale stages (Level0Stage1, Level7Stage1, DlcLevel8Stage1): 0 hidden, 0 missions.
+    const STAGE_META = {
+      // Story Stages (300 Waddle Dees total)
+      Level0Stage1: { name: 'Point of Arrival', maxHidden: 0, maxMissions: 0, clearReward: 0, isBoss: false },
+      Level1Stage1: { name: 'Downtown Grassland', maxHidden: 3, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level1Stage2: { name: 'Through the Tunnel', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level1Stage3: { name: "Rocky Rollin' Road", maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level1Stage4: { name: 'A Trip to Alivel Mall', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level1Stage5: { name: 'The Brawl at the Mall', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level2Stage1: { name: 'Abandoned Beach', maxHidden: 3, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level2Stage2: { name: 'Concrete Isles', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level2Stage3: { name: 'Scale the Cement Summit', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level2Stage4: { name: 'Fast-Flowing Waterworks', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level2Stage5: { name: 'The Tropical Terror', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level3Stage1: { name: 'Welcome to Wondaria', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level3Stage2: { name: 'Circuit Speedway', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level3Stage3: { name: 'Invasion at the House of Horrors', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level3Stage4: { name: 'The Wondaria Dream Parade', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level3Stage5: { name: 'Danger under the Big Top', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level4Stage1: { name: 'Northeast Frost Street', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level4Stage2: { name: 'Metro on Ice', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level4Stage3: { name: 'Windy, Freezing Seas', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level4Stage4: { name: 'The Battle of Blizzard Bridge', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level4Stage5: { name: 'An Unexpected Beast King', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level5Stage1: { name: 'The Wastes Where Life Began', maxHidden: 3, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level5Stage2: { name: 'Searching the Oasis', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level5Stage3: { name: 'Alivel Mall (Staff Side)', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level5Stage4: { name: 'Moonlight Canyon', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level5Stage5: { name: 'Collector in the Sleepless Valley', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level6Stage1: { name: 'Enter the Fiery Forbidden Lands', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level6Stage2: { name: 'Conquer the Inferno Road', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level6Stage3: { name: 'Burning, Churning Power Plant', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level6Stage4: { name: 'Gathering of the Beast Council', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level6Stage5: { name: "The Beast Pack's Final Stand", maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      Level6Stage6: { name: 'In the Presence of the King', maxHidden: 0, maxMissions: 4, clearReward: 3, isBoss: true },
+      Level7Stage1: { name: 'Lab Discovera', maxHidden: 0, maxMissions: 0, clearReward: 0, isBoss: true },
+      // Switch 2 Star-Crossed World Starry Stages (120 Starries total)
+      DlcLevel0Stage1: { name: "Meteor Shower's Arrival", maxHidden: 3, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel1Stage4: { name: 'Lost in Alivel Mall', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel2Stage1: { name: 'Fallen-Star Beach', maxHidden: 3, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel2Stage3: { name: 'Washed Away at the Cement Summit', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel3Stage1: { name: 'Crossing Wondaria', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel3Stage4: { name: 'Spinning Dream Parade', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel4Stage1: { name: 'Frost Street Snow Park', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel4Stage3: { name: 'Freezing Wind and Some Snowmen', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel5Stage1: { name: 'Wastes That Count Time', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel5Stage4: { name: 'Moonlight Canyon Labyrinth', maxHidden: 4, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel6Stage1: { name: 'Crumbling Fiery Forbidden Lands', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel6Stage5: { name: 'Crystal Beast Pack Volcano Battle', maxHidden: 5, maxMissions: 3, clearReward: 3, isBoss: false },
+      DlcLevel8Stage1: { name: 'Star-Crossed World (Final Boss)', maxHidden: 0, maxMissions: 0, clearReward: 0, isBoss: true },
+    };
+
+    function getStageMeta(key) {
+      return STAGE_META[key] || { name: key, maxHidden: 0, maxMissions: 0, clearReward: 0, isBoss: false };
+    }
+
+    function countStageRescued(node, meta) {
+      const mMap = childMap(childMap(node).get('Mission'));
+      const resc = mMap.get('IsRescuedArray').get(7);
+      let cnt = 0;
+      for (let i = 0; i < Math.min(meta.maxHidden, resc.length); i++) if (resc[i]) cnt++;
+      return cnt;
+    }
+
+    function countStageMissions(node, meta) {
+      if (meta.maxMissions === 0) return 0;
+      const mMap = childMap(childMap(node).get('Mission'));
+      const cust = mMap.get('CustomMissionPhaseArray').get(7);
+      const start = meta.isBoss ? 0 : 1;
+      let cnt = 0;
+      for (let i = start; i < Math.min(start + meta.maxMissions, cust.length); i++) {
+        if (cust[i] === 'Successed') cnt++;
+      }
+      return cnt;
+    }
+
+    function applyStageHidden(node, meta, requestedCount) {
+      const mMap = childMap(childMap(node).get('Mission'));
+      const resc = mMap.get('IsRescuedArray').get(7);
+      const cust = mMap.get('CustomMissionPhaseArray').get(7);
+      const clamped = Math.max(0, Math.min(meta.maxHidden, Math.trunc(Number(requestedCount) || 0)));
+      for (let i = 0; i < resc.length; i++) resc[i] = i < clamped;
+      if (meta.maxHidden > 0 && !meta.isBoss) {
+        cust[0] = clamped === meta.maxHidden ? 'Successed' : 'Disclosed';
+      }
+      return clamped;
+    }
+
+    function applyStageMissions(node, meta, requestedCount) {
+      const mMap = childMap(childMap(node).get('Mission'));
+      const cust = mMap.get('CustomMissionPhaseArray').get(7);
+      if (meta.maxMissions === 0) {
+        for (let i = 0; i < cust.length; i++) cust[i] = 'Secret';
+        return 0;
+      }
+      const clamped = Math.max(0, Math.min(meta.maxMissions, Math.trunc(Number(requestedCount) || 0)));
+      const start = meta.isBoss ? 0 : 1;
+      for (let i = 0; i < meta.maxMissions; i++) {
+        cust[start + i] = i < clamped ? 'Successed' : 'Disclosed';
+      }
+      return clamped;
+    }
 
     const workspace = {
       // Map<fileName, { name, kind: 'slot'|'empty'|'system', size, endPos, dataId, doc, rootMap, rawBytes, dirty }>
@@ -1152,22 +1257,24 @@
       document.getElementById('statBaseFigs').textContent = `${bOwn} / ${bTot}`;
       document.getElementById('statDlcFigs').textContent = dTot ? `${dOwn} / ${dTot}` : 'N/A';
 
-      const stMap = rootMap.get('StoryStages')?.get(8);
-      if (stMap) {
-        let wd = 0;
+      const sumCollectibles = (secName) => {
+        const stMap = rootMap.get(secName)?.get(8);
+        if (!stMap) return null;
+        let got = 0, maxTot = 0;
         for (const [k, node] of stMap.entries) {
           if (k === 'Invalid') continue;
-          const cleared = Boolean(getScalar(node, 'IsCleared'));
-          const mission = childMap(node).get('Mission');
-          const mMap = mission ? childMap(mission) : null;
-          const rescuedArr = mMap?.get('IsRescuedArray')?.get(7) || [];
-          const custArr = mMap?.get('CustomMissionPhaseArray')?.get(7) || [];
-          if (cleared && !BOSS_OR_NO_CAGE_STAGES.has(k)) wd += 3;
-          wd += rescuedArr.filter(Boolean).length;
-          wd += custArr.filter((x) => x === 'Successed').length;
+          const meta = getStageMeta(k);
+          maxTot += meta.clearReward + meta.maxHidden + meta.maxMissions;
+          if (Boolean(getScalar(node, 'IsCleared'))) got += meta.clearReward;
+          got += countStageRescued(node, meta);
+          got += countStageMissions(node, meta);
         }
-        document.getElementById('statWaddleDees').textContent = String(wd);
-      }
+        return [got, maxTot];
+      };
+      const wdRes = sumCollectibles('StoryStages');
+      document.getElementById('statWaddleDees').textContent = wdRes ? `${wdRes[0]} / ${wdRes[1]}` : '—';
+      const stRes = sumCollectibles('DlcStages');
+      document.getElementById('statStarries').textContent = stRes ? `${stRes[0]} / ${stRes[1]}` : 'N/A';
     }
 
     function renderMainTab() {
@@ -1304,7 +1411,7 @@
           }
         }
 
-        const rescueLabel = tab === 'story' ? 'Hidden Waddle Dees (0–5)' : 'Hidden Starries (0–5)';
+        const rescueLabel = tab === 'story' ? 'Hidden Waddle Dees' : 'Hidden Starries';
         thead.innerHTML = `
           <tr>
             <th class="px-4 py-3">Stage</th>
@@ -1312,35 +1419,34 @@
             <th class="px-3 py-3 text-center">Unlocked</th>
             <th class="px-3 py-3 text-center">Cleared</th>
             <th class="px-3 py-3 text-center">${rescueLabel}</th>
-            <th class="px-3 py-3 text-center">Missions Done (0–4)</th>
+            <th class="px-3 py-3 text-center">Bonus Missions</th>
           </tr>
         `;
 
         for (const [k, node] of stgMap.entries) {
           if (k === 'Invalid') continue;
+          const meta = getStageMeta(k);
           const unlocked = Boolean(getScalar(node, 'IsUnlocked'));
           const cleared = Boolean(getScalar(node, 'IsCleared'));
           const appeared = tab === 'dlc' ? Boolean(getScalar(node, 'IsAppeared')) : false;
-          const mission = childMap(node).get('Mission');
-          const mMap = mission ? childMap(mission) : null;
-          const rescuedArr = mMap?.get('IsRescuedArray')?.get(7) || [];
-          const custArr = mMap?.get('CustomMissionPhaseArray')?.get(7) || [];
-          const rescuedCnt = rescuedArr.filter(Boolean).length;
-          const missionCnt = custArr.filter((x) => x === 'Successed').length;
-          const noCage = tab === 'story' && BOSS_OR_NO_CAGE_STAGES.has(k);
+          const rescuedCnt = countStageRescued(node, meta);
+          const missionCnt = countStageMissions(node, meta);
 
           const tr = document.createElement('tr');
           tr.className = 'hover:bg-pink-50/30';
           tr.innerHTML = `
-            <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(k)}${noCage ? ' <span class="text-xs text-slate-400">(Boss/Intro)</span>' : ''}</td>
+            <td class="px-4 py-2">
+              <div class="font-medium text-slate-800">${escapeHtml(meta.name)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(k)}${meta.isBoss ? ' • Boss' : ''}</div>
+            </td>
             ${tab === 'dlc' ? `<td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsAppeared" ${appeared ? 'checked' : ''} class="w-4 h-4 rounded text-fuchsia-600" /></td>` : ''}
             <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsUnlocked" ${unlocked ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" /></td>
             <td class="px-3 py-2 text-center"><input type="checkbox" data-stg-sec="${stgSec}" data-stg-key="${k}" data-stg-field="IsCleared" ${cleared ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600" /></td>
             <td class="px-3 py-2 text-center">
-              ${noCage ? '<span class="text-xs text-slate-400">N/A</span>' : `<input type="number" min="0" max="${rescuedArr.length}" value="${rescuedCnt}" data-stg-sec="${stgSec}" data-stg-rescue="${k}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" />`}
+              ${meta.maxHidden === 0 ? '<span class="text-xs text-slate-400">N/A</span>' : `<div class="inline-flex items-center gap-1"><input type="number" min="0" max="${meta.maxHidden}" value="${rescuedCnt}" data-stg-sec="${stgSec}" data-stg-rescue="${k}" class="w-14 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" /><span class="text-xs text-slate-400">/ ${meta.maxHidden}</span></div>`}
             </td>
             <td class="px-3 py-2 text-center">
-              <input type="number" min="0" max="${custArr.length}" value="${missionCnt}" data-stg-sec="${stgSec}" data-stg-mission="${k}" class="w-16 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" />
+              ${meta.maxMissions === 0 ? '<span class="text-xs text-slate-400">N/A</span>' : `<div class="inline-flex items-center gap-1"><input type="number" min="0" max="${meta.maxMissions}" value="${missionCnt}" data-stg-sec="${stgSec}" data-stg-mission="${k}" class="w-14 px-2 py-1 text-xs text-center border border-slate-300 rounded-md" /><span class="text-xs text-slate-400">/ ${meta.maxMissions}</span></div>`}
             </td>
           `;
           tbody.appendChild(tr);
@@ -1802,19 +1908,17 @@
         setScalar(node, t.dataset.stgField, t.checked);
         updateStats();
       } else if (t.dataset.stgRescue) {
-        const node = rootMap.get(t.dataset.stgSec).get(8).get(t.dataset.stgRescue);
-        const arr = childMap(childMap(node).get('Mission')).get('IsRescuedArray').get(7);
-        const cnt = Math.max(0, Math.min(arr.length, Number(t.value) || 0));
-        t.value = cnt;
-        for (let i = 0; i < arr.length; i++) arr[i] = i < cnt;
+        const key = t.dataset.stgRescue;
+        const meta = getStageMeta(key);
+        const node = rootMap.get(t.dataset.stgSec).get(8).get(key);
+        t.value = applyStageHidden(node, meta, t.value);
         markDirty();
         updateStats();
       } else if (t.dataset.stgMission) {
-        const node = rootMap.get(t.dataset.stgSec).get(8).get(t.dataset.stgMission);
-        const arr = childMap(childMap(node).get('Mission')).get('CustomMissionPhaseArray').get(7);
-        const cnt = Math.max(0, Math.min(arr.length, Number(t.value) || 0));
-        t.value = cnt;
-        for (let i = 0; i < arr.length; i++) arr[i] = i < cnt ? 'Successed' : 'Disclosed';
+        const key = t.dataset.stgMission;
+        const meta = getStageMeta(key);
+        const node = rootMap.get(t.dataset.stgSec).get(8).get(key);
+        t.value = applyStageMissions(node, meta, t.value);
         markDirty();
         updateStats();
       }
@@ -1867,25 +1971,29 @@
       const rootMap = activeEntry().rootMap;
       const tab = workspace.stageTab;
       if (tab !== 'story' && tab !== 'dlc') return;
+      const lvlMap = rootMap.get(tab === 'story' ? 'StoryLevels' : 'DlcLevels')?.get(8);
+      if (lvlMap) {
+        for (const [k, node] of lvlMap.entries) {
+          if (k === 'Invalid') continue;
+          setScalar(node, 'IsUnlocked', true);
+          if (childMap(node).has('IsBossUnlocked')) setScalar(node, 'IsBossUnlocked', true);
+        }
+      }
       const stgMap = rootMap.get(tab === 'story' ? 'StoryStages' : 'DlcStages')?.get(8);
       if (stgMap) {
         for (const [k, node] of stgMap.entries) {
           if (k === 'Invalid') continue;
+          const meta = getStageMeta(k);
           if (tab === 'dlc') setScalar(node, 'IsAppeared', true);
-          setScalar(node, 'IsUnlocked', true);
+          if (k !== 'Level0Stage1') setScalar(node, 'IsUnlocked', true);
           setScalar(node, 'IsCleared', true);
-          const mMap = childMap(childMap(node).get('Mission'));
-          const resc = mMap.get('IsRescuedArray').get(7);
-          const cust = mMap.get('CustomMissionPhaseArray').get(7);
-          if (!(tab === 'story' && BOSS_OR_NO_CAGE_STAGES.has(k))) {
-            for (let i = 0; i < resc.length; i++) resc[i] = true;
-          }
-          for (let i = 0; i < cust.length; i++) cust[i] = 'Successed';
+          applyStageHidden(node, meta, meta.maxHidden);
+          applyStageMissions(node, meta, meta.maxMissions);
         }
       }
       markDirty();
       renderStagesTab(); updateStats();
-      showToast(tab === 'story' ? 'Maxed all Waddle Dees and missions across all Story Stages.' : 'Maxed all Starries and missions across all Switch 2 Starry Stages.');
+      showToast(tab === 'story' ? 'Maxed all 300 Waddle Dees using exact per-stage caps.' : 'Maxed all 120 Starries using exact per-stage caps.');
     });
 
     document.getElementById('rawSectionSelect').addEventListener('change', updateRawPreview);
